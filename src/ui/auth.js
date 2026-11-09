@@ -14,6 +14,75 @@ supabase.auth.onAuthStateChange((event, session) => {
 // Keep API constants if needed for other things, but Auth is now Supabase
 const SCHOOLS_API = '/api/schools'; 
 
+export async function verifySchoolAccessCode(code) {
+    if (!code || !code.trim()) {
+        throw new Error("Veuillez saisir un code d'accès.");
+    }
+    const cleanCode = code.trim();
+    const { data, error } = await supabase
+        .rpc('verify_school_access_code', { p_code: cleanCode });
+
+    if (error) {
+        console.error('Error verifying access code:', error);
+        throw new Error('Erreur lors de la vérification du code.');
+    }
+
+    if (!data || data.length === 0 || !data[0].is_valid) {
+        throw new Error("Code d'accès invalide ou désactivé. Veuillez vérifier ou demander un accès.");
+    }
+
+    return {
+        valid: true,
+        schoolId: data[0].school_id,
+        schoolName: data[0].school_name,
+        communeId: data[0].commune_id
+    };
+}
+
+export async function getSchoolClassesByCode(code) {
+    if (!code || !code.trim()) return [];
+    try {
+        const { data, error } = await supabase
+            .rpc('get_school_classes_by_code', { p_code: code.trim() });
+        if (error) {
+            console.error('Error fetching classes by code:', error);
+            return [];
+        }
+        return (data || []).map(c => c.name);
+    } catch (e) {
+        console.error('Failed to get classes by code:', e);
+        return [];
+    }
+}
+
+export async function submitAccessRequest(requestData) {
+    const { fullName, email, phone, schoolName, wilaya, city, subject, message } = requestData;
+    if (!fullName || !email || !phone || !schoolName) {
+        throw new Error('Nom, email, numéro de téléphone et établissement sont obligatoires.');
+    }
+
+    const { error } = await supabase
+        .from('access_requests')
+        .insert([{
+            full_name: fullName.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            school_name: schoolName.trim(),
+            wilaya: wilaya || '',
+            city: city || '',
+            subject: subject || '',
+            message: message ? message.trim() : null,
+            status: 'pending'
+        }]);
+
+    if (error) {
+        console.error('Error submitting access request:', error);
+        throw new Error("Impossible d'enregistrer la demande. Veuillez réessayer.");
+    }
+
+    return true;
+}
+
 export async function login(email, password) {
     try {
         const { data, error } = await supabase.auth.signInWithPassword({
