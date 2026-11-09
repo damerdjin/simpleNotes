@@ -791,3 +791,125 @@ BEGIN
     ORDER BY cl.name;
 END;
 $$ LANGUAGE plpgsql;
+
+
+-- ==============================================================================
+-- 9. ESPACE ADMINISTRATEUR & GESTION DES TICKETS (oudjenaz31@gmail.com)
+-- ==============================================================================
+
+DROP POLICY IF EXISTS "Admin can view requests" ON public.access_requests;
+CREATE POLICY "Admin can view requests" 
+    ON public.access_requests 
+    FOR SELECT 
+    USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
+
+DROP POLICY IF EXISTS "Admin can update requests" ON public.access_requests;
+CREATE POLICY "Admin can update requests" 
+    ON public.access_requests 
+    FOR UPDATE 
+    USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
+
+DROP POLICY IF EXISTS "Admin can manage access codes" ON public.school_access_codes;
+CREATE POLICY "Admin can manage access codes" 
+    ON public.school_access_codes 
+    FOR ALL 
+    USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
+
+DROP FUNCTION IF EXISTS public.approve_access_request(UUID, TEXT);
+CREATE OR REPLACE FUNCTION public.approve_access_request(
+    p_request_id UUID, 
+    p_custom_code TEXT DEFAULT NULL
+)
+RETURNS TABLE (
+    school_name TEXT,
+    code TEXT,
+    teacher_name TEXT,
+    teacher_phone TEXT,
+    teacher_email TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_req RECORD;
+    v_school_id UUID;
+    v_code TEXT;
+    v_commune_id INTEGER;
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    SELECT * INTO v_req FROM public.access_requests WHERE id = p_request_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Demande introuvable avec l''ID %', p_request_id;
+    END IF;
+
+    IF v_req.school_id IS NOT NULL THEN
+        v_school_id := v_req.school_id;
+    ELSE
+        v_commune_id := v_req.commune_id;
+        IF v_commune_id IS NULL THEN
+            SELECT id INTO v_commune_id FROM public.communes LIMIT 1;
+        END IF;
+
+        INSERT INTO public.schools (name, commune_id, approved)
+        VALUES (v_req.school_name, COALESCE(v_commune_id, 1), true)
+        RETURNING id INTO v_school_id;
+    END IF;
+
+    SELECT c.code INTO v_code 
+    FROM public.school_access_codes c 
+    WHERE c.school_id = v_school_id AND c.is_active = true 
+    LIMIT 1;
+
+    IF v_code IS NULL THEN
+        IF p_custom_code IS NOT NULL AND trim(p_custom_code) <> '' THEN
+            v_code := UPPER(trim(p_custom_code));
+        ELSE
+            v_code := UPPER(REGEXP_REPLACE(SUBSTRING(v_req.school_name FROM 1 FOR 3), '[^a-zA-Z]', 'X', 'g')) 
+                      || '-' || TO_CHAR(NOW(), 'YYYY') || '-PROF';
+        END IF;
+
+        INSERT INTO public.school_access_codes (school_id, code)
+        VALUES (v_school_id, v_code);
+    END IF;
+
+    UPDATE public.access_requests 
+    SET status = 'approved', 
+        school_id = v_school_id, 
+        processed_at = now()
+    WHERE id = p_request_id;
+
+    RETURN QUERY
+    SELECT 
+        v_req.school_name,
+        v_code,
+        v_req.full_name,
+        v_req.phone,
+        v_req.email;
+END;
+$$;
+
+DROP FUNCTION IF EXISTS public.reject_access_request(UUID);
+CREATE OR REPLACE FUNCTION public.reject_access_request(p_request_id UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    UPDATE public.access_requests 
+    SET status = 'rejected', 
+        processed_at = now()
+    WHERE id = p_request_id;
+
+    RETURN true;
+END;
+$$;
+

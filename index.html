@@ -2075,6 +2075,7 @@
                     }
 
                     // Hide splash screen after all data is loaded and rendered
+                    if (user.email === 'oudjenaz31@gmail.com') { document.querySelectorAll('#admin-drawer-link, #admin-collapsed-btn, #admin-mobile-btn').forEach(el => el.classList.remove('hidden')); }
                     if (window.hideSplashScreen) window.hideSplashScreen();
                 }
             } catch (err) {
@@ -2210,6 +2211,11 @@
                     </svg>
                     <span data-translate="configTitle">Configuration</span>
                 </button>
+                <a href="/admin.html" id="admin-drawer-link" class="drawer-item text-purple-700 font-bold hover:bg-purple-50 hidden">
+                    <svg class="w-4 h-4 shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <span>Administration</span>
+                    <span class="ml-auto bg-purple-100 text-purple-700 text-[10px] font-bold px-1.5 py-0.5 rounded">Admin</span>
+                </a>
                 <button onclick="handleLogout()" class="drawer-item drawer-item-danger">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
@@ -2231,6 +2237,9 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                     </svg>
                 </button>
+                <a href="/admin.html" id="admin-collapsed-btn" class="sidebar-drawer-collapsed-btn text-purple-600 hover:bg-purple-50 hidden" title="Administration">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                </a>
                 <button onclick="handleLogout()" class="sidebar-drawer-collapsed-btn sidebar-drawer-collapsed-btn-danger" title="D\u00e9connexion">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
@@ -2274,6 +2283,10 @@
                         <span data-translate="configTitle">Configuration</span>
                     </button>
                     <hr class="border-gray-50 my-1">
+                    <a href="/admin.html" id="admin-mobile-btn" class="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-purple-600 hover:bg-purple-50 transition-colors hidden">
+                        <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        <span>Administration</span>
+                    </a>
                     <button onclick="handleLogout()" class="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                         <span data-translate="logout">D\u00e9connexion</span>

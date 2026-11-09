@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administration - Gestion des Accès</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .badge-pending { background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+        .badge-approved { background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+        .badge-rejected { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 antialiased font-sans">
+
+    <!-- Top Navigation -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+                    ⚡
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-900 text-base">simpleNotes</span>
+                        <span class="bg-purple-100 text-purple-700 text-[11px] font-bold px-2 py-0.5 rounded-full border border-purple-200">
+                            Super-Admin
+                        </span>
+                    </div>
+                    <span class="text-xs text-slate-500">Gestion des accès & établissements</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <a href="/index.html" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors">
+                    <i class="fa-solid fa-chalkboard-user text-blue-600"></i>
+                    <span>Mon Espace Enseignant</span>
+                </a>
+                <button id="logout-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>Déconnexion</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Welcome banner -->
+        <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">Portail d'Administration</h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                    Connecté en tant que <strong class="text-purple-700">oudjenaz31@gmail.com</strong>
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="refresh-btn" class="bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-2 shadow-xs transition-colors">
+                    <i class="fa-solid fa-rotate text-slate-500"></i>
+                    <span>Actualiser</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-amber-700 uppercase tracking-wider">En attente</span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                </div>
+                <div class="text-3xl font-extrabold text-slate-900" id="kpi-pending">0</div>
+                <div class="text-[11px] text-slate-500 mt-1">Demandes à traiter</div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Validées</span>
+                    <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                </div>
+                <div class="text-3xl font-extrabold text-slate-900" id="kpi-approved">0</div>
+                <div class="text-[11px] text-slate-500 mt-1">Codes attribués</div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-red-700 uppercase tracking-wider">Rejetées</span>
+                    <i class="fa-solid fa-circle-xmark text-red-400"></i>
+                </div>
+                <div class="text-3xl font-extrabold text-slate-900" id="kpi-rejected">0</div>
+                <div class="text-[11px] text-slate-500 mt-1">Demandes refusées</div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Total Tickets</span>
+                    <i class="fa-solid fa-inbox text-blue-500"></i>
+                </div>
+                <div class="text-3xl font-extrabold text-slate-900" id="kpi-total">0</div>
+                <div class="text-[11px] text-slate-500 mt-1">Toutes demandes</div>
+            </div>
+        </div>
+
+        <!-- Section Navigation & Filters -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 mb-6">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                
+                <!-- Filter Tabs -->
+                <div class="flex items-center gap-1.5 p-1 bg-slate-100 rounded-lg w-full sm:w-auto">
+                    <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition-colors bg-white text-slate-900 shadow-xs" data-status="pending">
+                        En attente (<span id="tab-count-pending">0</span>)
+                    </button>
+                    <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="approved">
+                        Validées
+                    </button>
+                    <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="rejected">
+                        Rejetées
+                    </button>
+                    <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="all">
+                        Toutes
+                    </button>
+                </div>
+
+                <!-- Search Input -->
+                <div class="relative w-full sm:w-72">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                    <input type="text" id="search-input" placeholder="Rechercher nom, lycée, ville, tél..."
+                        class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                </div>
+            </div>
+        </div>
+
+        <!-- Requests List -->
+        <div id="requests-container" class="space-y-4">
+            <div class="text-center py-12 text-slate-400 text-sm">
+                <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                <p>Chargement des demandes d'accès...</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal : Validation de la demande -->
+    <div id="approve-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 overflow-hidden">
+            <div class="p-6">
+                <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl mb-4">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900 mb-1">Valider la demande d'accès</h3>
+                <p class="text-xs text-slate-500 mb-4" id="modal-teacher-info"></p>
+
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-4 space-y-2">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-500">Établissement :</span>
+                        <span class="font-bold text-slate-800" id="modal-school-name"></span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-500">Matière :</span>
+                        <span class="font-bold text-slate-800" id="modal-subject"></span>
+                    </div>
+                </div>
+
+                <div class="mb-5">
+                    <label class="block text-xs font-bold text-slate-700 mb-1" for="custom-code-input">
+                        Code d'accès établissement <span class="font-normal text-slate-400">(laisser vide pour code automatique)</span>
+                    </label>
+                    <input type="text" id="custom-code-input" placeholder="Ex: LOT-2026-PROF"
+                        class="w-full px-3 py-2 font-mono uppercase text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" id="modal-cancel-btn" class="w-1/2 py-2 rounded-lg border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors">
+                        Annuler
+                    </button>
+                    <button type="button" id="modal-confirm-btn" class="w-1/2 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                        <span>Confirmer & Valider</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal : Succès et Partage du Code -->
+    <div id="success-share-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full border border-slate-200 overflow-hidden">
+            <div class="p-6">
+                <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl mb-4">
+                    🎉
+                </div>
+                <h3 class="text-lg font-bold text-slate-900 mb-1">Demande validée avec succès !</h3>
+                <p class="text-xs text-slate-500 mb-4">Voici le code généré et le message pré-rempli à envoyer au professeur :</p>
+
+                <!-- Code Badge -->
+                <div class="p-3.5 bg-purple-50 border border-purple-200 rounded-xl text-center mb-4">
+                    <span class="text-xs text-purple-700 font-semibold block mb-1">Code d'accès établissement :</span>
+                    <span class="text-2xl font-extrabold font-mono text-purple-900 tracking-wider" id="share-code-display"></span>
+                </div>
+
+                <!-- Template Message -->
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Message pour le professeur (SMS / WhatsApp / Email) :</label>
+                    <textarea id="share-message-text" rows="5" readonly
+                        class="w-full p-3 text-xs bg-slate-50 rounded-lg border border-slate-200 text-slate-700 focus:outline-none select-all"></textarea>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button type="button" id="copy-msg-btn" class="w-full sm:w-1/2 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>Copier le message</span>
+                    </button>
+                    <a id="share-wa-btn" href="#" target="_blank" class="w-full sm:w-1/2 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 text-center">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                        <span>Ouvrir WhatsApp</span>
+                    </a>
+                </div>
+
+                <div class="mt-3 text-center">
+                    <button type="button" id="share-modal-close" class="text-xs text-slate-500 hover:underline">Fermer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Logic -->
+    <script type="module">
+        import { supabase } from './src/ui/supabase-client.js';
+
+        const ADMIN_EMAIL = 'oudjenaz31@gmail.com';
+        let allRequests = [];
+        let currentFilter = 'pending';
+        let activeRequestId = null;
+        let activeRequestObj = null;
+
+        // 1. Contrôle d'accès strict
+        async function checkAdminAuth() {
+            const { data: { session }, error } = await supabase.auth.getSession();
+            if (error || !session || !session.user) {
+                window.location.href = '/login.html';
+                return null;
+            }
+
+            if (session.user.email !== ADMIN_EMAIL) {
+                alert("Accès refusé : ce portail est strictement réservé à l'administrateur.");
+                window.location.href = '/index.html';
+                return null;
+            }
+
+            return session.user;
+        }
+
+        const user = await checkAdminAuth();
+        if (!user) {
+            throw new Error('Unauthorized');
+        }
+
+        // 2. DOM Elements
+        const requestsContainer = document.getElementById('requests-container');
+        const kpiPending = document.getElementById('kpi-pending');
+        const kpiApproved = document.getElementById('kpi-approved');
+        const kpiRejected = document.getElementById('kpi-rejected');
+        const kpiTotal = document.getElementById('kpi-total');
+        const tabCountPending = document.getElementById('tab-count-pending');
+        const searchInput = document.getElementById('search-input');
+        const filterTabs = document.querySelectorAll('.filter-tab');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        // Modals
+        const approveModal = document.getElementById('approve-modal');
+        const modalTeacherInfo = document.getElementById('modal-teacher-info');
+        const modalSchoolName = document.getElementById('modal-school-name');
+        const modalSubject = document.getElementById('modal-subject');
+        const customCodeInput = document.getElementById('custom-code-input');
+        const modalCancelBtn = document.getElementById('modal-cancel-btn');
+        const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+
+        const successShareModal = document.getElementById('success-share-modal');
+        const shareCodeDisplay = document.getElementById('share-code-display');
+        const shareMessageText = document.getElementById('share-message-text');
+        const copyMsgBtn = document.getElementById('copy-msg-btn');
+        const shareWaBtn = document.getElementById('share-wa-btn');
+        const shareModalClose = document.getElementById('share-modal-close');
+
+        // 3. Charger les demandes
+        async function loadRequests() {
+            requestsContainer.innerHTML = `
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                    <p>Chargement des demandes...</p>
+                </div>
+            `;
+
+            try {
+                const { data, error } = await supabase
+                    .from('access_requests')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+
+                allRequests = data || [];
+                updateKPIs();
+                renderRequests();
+            } catch (err) {
+                console.error(err);
+                requestsContainer.innerHTML = `
+                    <div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">
+                        Erreur lors du chargement des demandes : ${err.message}
+                    </div>
+                `;
+            }
+        }
+
+        function updateKPIs() {
+            const pending = allRequests.filter(r => r.status === 'pending').length;
+            const approved = allRequests.filter(r => r.status === 'approved').length;
+            const rejected = allRequests.filter(r => r.status === 'rejected').length;
+
+            kpiPending.textContent = pending;
+            kpiApproved.textContent = approved;
+            kpiRejected.textContent = rejected;
+            kpiTotal.textContent = allRequests.length;
+            tabCountPending.textContent = pending;
+        }
+
+        // Formatage de la date
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('fr-FR', {
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        // Nettoyage téléphone pour WhatsApp
+        function getWhatsAppUrl(phone, message = '') {
+            if (!phone) return '#';
+            const clean = phone.replace(/\D/g, '');
+            const intlPhone = clean.startsWith('0') ? '213' + clean.substring(1) : clean;
+            return `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
+        }
+
+        // 4. Rendu de la liste
+        function renderRequests() {
+            const query = searchInput.value.trim().toLowerCase();
+
+            const filtered = allRequests.filter(r => {
+                // Filtre par statut
+                if (currentFilter !== 'all' && r.status !== currentFilter) return false;
+
+                // Filtre par recherche
+                if (query) {
+                    const haystack = `${r.full_name} ${r.email} ${r.phone} ${r.school_name} ${r.city} ${r.wilaya} ${r.subject}`.toLowerCase();
+                    if (!haystack.includes(query)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                requestsContainer.innerHTML = `
+                    <div class="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-400">
+                        <i class="fa-solid fa-folder-open text-3xl mb-2 text-slate-300"></i>
+                        <p class="text-sm font-semibold">Aucune demande trouvée</p>
+                        <p class="text-xs text-slate-400 mt-1">Aucun ticket ne correspond aux critères sélectionnés.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            requestsContainer.innerHTML = filtered.map(req => {
+                const isPending = req.status === 'pending';
+                const isApproved = req.status === 'approved';
+                const isRejected = req.status === 'rejected';
+
+                let badgeHtml = '';
+                if (isPending) badgeHtml = '<span class="badge-pending text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-regular fa-clock mr-1"></i>En attente</span>';
+                if (isApproved) badgeHtml = '<span class="badge-approved text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-check mr-1"></i>Validée</span>';
+                if (isRejected) badgeHtml = '<span class="badge-rejected text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-xmark mr-1"></i>Rejetée</span>';
+
+                const schoolTypeBadge = req.school_id 
+                    ? '<span class="bg-blue-50 text-blue-700 text-[11px] font-bold px-2 py-0.5 rounded border border-blue-200"><i class="fa-solid fa-school mr-1"></i>Établissement existant</span>'
+                    : '<span class="bg-amber-50 text-amber-700 text-[11px] font-bold px-2 py-0.5 rounded border border-amber-200"><i class="fa-solid fa-plus mr-1"></i>Nouvel établissement</span>';
+
+                return `
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 transition-all hover:border-slate-300">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-2">
+                                ${badgeHtml}
+                                ${schoolTypeBadge}
+                                <span class="text-xs text-slate-400">${formatDate(req.created_at)}</span>
+                            </div>
+                            
+                            <!-- Actions si en attente -->
+                            ${isPending ? `
+                                <div class="flex items-center gap-2">
+                                    <button onclick="window.rejectRequest('${req.id}')" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
+                                        <i class="fa-solid fa-xmark mr-1"></i>Rejeter
+                                    </button>
+                                    <button onclick="window.openApproveModal('${req.id}')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-xs">
+                                        <i class="fa-solid fa-check mr-1"></i>Valider l'accès
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <!-- Col 1 : Enseignant -->
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Enseignant</span>
+                                <div class="font-bold text-slate-900 text-sm">${req.full_name}</div>
+                                <div class="text-xs text-purple-700 font-semibold mt-0.5">${req.subject || 'Matière non précisée'}</div>
+                            </div>
+
+                            <!-- Col 2 : Coordonnées -->
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Coordonnées</span>
+                                <div class="flex items-center gap-2 text-xs text-slate-700 mb-1">
+                                    <i class="fa-solid fa-phone text-slate-400 w-3"></i>
+                                    <a href="tel:${req.phone}" class="font-bold text-blue-600 hover:underline">${req.phone || 'Non renseigné'}</a>
+                                    ${req.phone ? `
+                                        <a href="${getWhatsAppUrl(req.phone, 'Bonjour M./Mme ' + req.full_name)}" target="_blank" class="text-emerald-600 hover:text-emerald-700 ml-1" title="Discuter sur WhatsApp">
+                                            <i class="fa-brands fa-whatsapp text-sm"></i>
+                                        </a>
+                                    ` : ''}
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-slate-600">
+                                    <i class="fa-solid fa-envelope text-slate-400 w-3"></i>
+                                    <a href="mailto:${req.email}" class="hover:underline truncate">${req.email}</a>
+                                </div>
+                            </div>
+
+                            <!-- Col 3 : Établissement -->
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Établissement</span>
+                                <div class="font-bold text-slate-800 text-xs">${req.school_name}</div>
+                                <div class="text-xs text-slate-500 mt-0.5">
+                                    <i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${req.city || ''} (${req.wilaya || ''})
+                                </div>
+                            </div>
+                        </div>
+
+                        ${req.message ? `
+                            <div class="mt-3.5 pt-3 border-t border-slate-100 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg italic">
+                                <span class="font-bold not-italic text-slate-700">Message :</span> "${req.message}"
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 5. Gestion des filtres
+        filterTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                filterTabs.forEach(t => {
+                    t.className = 'filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors';
+                });
+                tab.className = 'filter-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition-colors bg-white text-slate-900 shadow-xs';
+                currentFilter = tab.dataset.status;
+                renderRequests();
+            });
+        });
+
+        searchInput.addEventListener('input', renderRequests);
+        refreshBtn.addEventListener('click', loadRequests);
+
+        logoutBtn.addEventListener('click', async () => {
+            await supabase.auth.signOut();
+            window.location.href = '/login.html';
+        });
+
+        // 6. Modal Validation
+        window.openApproveModal = (requestId) => {
+            const req = allRequests.find(r => r.id === requestId);
+            if (!req) return;
+
+            activeRequestId = requestId;
+            activeRequestObj = req;
+
+            modalTeacherInfo.textContent = `${req.full_name} (${req.phone || req.email})`;
+            modalSchoolName.textContent = req.school_name;
+            modalSubject.textContent = req.subject || 'Non spécifiée';
+            customCodeInput.value = '';
+
+            approveModal.classList.remove('hidden');
+        };
+
+        modalCancelBtn.addEventListener('click', () => {
+            approveModal.classList.add('hidden');
+            activeRequestId = null;
+            activeRequestObj = null;
+        });
+
+        modalConfirmBtn.addEventListener('click', async () => {
+            if (!activeRequestId) return;
+
+            modalConfirmBtn.disabled = true;
+            modalConfirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Validation...';
+
+            const customCode = customCodeInput.value.trim().toUpperCase() || null;
+
+            try {
+                const { data, error } = await supabase.rpc('approve_access_request', {
+                    p_request_id: activeRequestId,
+                    p_custom_code: customCode
+                });
+
+                if (error) throw error;
+
+                approveModal.classList.add('hidden');
+
+                const res = data && data.length > 0 ? data[0] : null;
+                const assignedCode = res ? res.code : (customCode || 'CODE_ATTRIBUE');
+
+                // Préparer le message pour l'enseignant
+                const teacherName = activeRequestObj.full_name;
+                const schoolName = activeRequestObj.school_name;
+                const message = `Bonjour M./Mme ${teacherName},\nVotre demande d'accès à simpleNotes pour le ${schoolName} a été validée avec succès !\n\nVotre code d'accès établissement est : ${assignedCode}\n\nRendez-vous sur l'application, cliquez sur "Créer un compte", puis entrez ce code pour finaliser votre inscription.\nVous pouvez aussi le partager avec vos collègues du même lycée.\nBonne utilisation !`;
+
+                shareCodeDisplay.textContent = assignedCode;
+                shareMessageText.value = message;
+                shareWaBtn.href = getWhatsAppUrl(activeRequestObj.phone, message);
+
+                successShareModal.classList.remove('hidden');
+
+                // Recharger la liste
+                await loadRequests();
+            } catch (err) {
+                alert(`Erreur lors de la validation : ${err.message}`);
+            } finally {
+                modalConfirmBtn.disabled = false;
+                modalConfirmBtn.innerHTML = '<span>Confirmer & Valider</span>';
+            }
+        });
+
+        // 7. Rejet d'une demande
+        window.rejectRequest = async (requestId) => {
+            const req = allRequests.find(r => r.id === requestId);
+            if (!req) return;
+
+            if (!confirm(`Êtes-vous sûr de vouloir rejeter la demande de ${req.full_name} (${req.school_name}) ?`)) {
+                return;
+            }
+
+            try {
+                const { error } = await supabase.rpc('reject_access_request', {
+                    p_request_id: requestId
+                });
+                if (error) throw error;
+                await loadRequests();
+            } catch (err) {
+                alert(`Erreur lors du rejet : ${err.message}`);
+            }
+        };
+
+        // 8. Boutons Modal Succès
+        copyMsgBtn.addEventListener('click', () => {
+            shareMessageText.select();
+            navigator.clipboard.writeText(shareMessageText.value);
+            copyMsgBtn.innerHTML = '<i class="fa-solid fa-check text-green-400"></i><span>Copié !</span>';
+            setTimeout(() => {
+                copyMsgBtn.innerHTML = '<i class="fa-regular fa-copy"></i><span>Copier le message</span>';
+            }, 2000);
+        });
+
+        shareModalClose.addEventListener('click', () => {
+            successShareModal.classList.add('hidden');
+        });
+
+        // Initial Load
+        loadRequests();
+    </script>
+</body>
+</html>
+

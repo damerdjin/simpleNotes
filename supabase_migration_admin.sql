@@ -1,0 +1,141 @@
+-- ==============================================================================
+-- MIGRATION : ESPACE ADMINISTRATEUR & GESTION DES TICKETS (oudjenaz31@gmail.com)
+-- ==============================================================================
+
+-- 1. AUTORISER L'ADMINISTRATEUR À LIRE ET TRAITER LES TICKETS D'ACCÈS
+DROP POLICY IF EXISTS "Admin can view requests" ON public.access_requests;
+CREATE POLICY "Admin can view requests" 
+    ON public.access_requests 
+    FOR SELECT 
+    USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
+
+DROP POLICY IF EXISTS "Admin can update requests" ON public.access_requests;
+CREATE POLICY "Admin can update requests" 
+    ON public.access_requests 
+    FOR UPDATE 
+    USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
+
+-- 2. AUTORISER L'ADMINISTRATEUR À GÉRER LES CODES D'ACCÈS
+DROP POLICY IF EXISTS "Admin can manage access codes" ON public.school_access_codes;
+CREATE POLICY "Admin can manage access codes" 
+    ON public.school_access_codes 
+    FOR ALL 
+    USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
+
+
+-- ==============================================================================
+-- 3. FONCTIONS RPC SÉCURISÉES POUR L'ESPACE ADMIN (SECURITY DEFINER)
+-- ==============================================================================
+
+-- A. Fonction pour approuver une demande et générer le code
+DROP FUNCTION IF EXISTS public.approve_access_request(UUID, TEXT);
+CREATE OR REPLACE FUNCTION public.approve_access_request(
+    p_request_id UUID, 
+    p_custom_code TEXT DEFAULT NULL
+)
+RETURNS TABLE (
+    school_name TEXT,
+    code TEXT,
+    teacher_name TEXT,
+    teacher_phone TEXT,
+    teacher_email TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_req RECORD;
+    v_school_id UUID;
+    v_code TEXT;
+    v_commune_id INTEGER;
+BEGIN
+    -- Contrôle de sécurité : seul l'admin peut valider
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    -- 1. Récupérer la demande
+    SELECT * INTO v_req FROM public.access_requests WHERE id = p_request_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Demande introuvable avec l''ID %', p_request_id;
+    END IF;
+
+    -- 2. Déterminer l'établissement (existant ou à créer)
+    IF v_req.school_id IS NOT NULL THEN
+        v_school_id := v_req.school_id;
+    ELSE
+        -- Trouver un commune_id par défaut si null
+        v_commune_id := v_req.commune_id;
+        IF v_commune_id IS NULL THEN
+            SELECT id INTO v_commune_id FROM public.communes LIMIT 1;
+        END IF;
+
+        -- Créer le nouveau lycée
+        INSERT INTO public.schools (name, commune_id, approved)
+        VALUES (v_req.school_name, COALESCE(v_commune_id, 1), true)
+        RETURNING id INTO v_school_id;
+    END IF;
+
+    -- 3. Trouver le code existant ou en créer un nouveau
+    SELECT c.code INTO v_code 
+    FROM public.school_access_codes c 
+    WHERE c.school_id = v_school_id AND c.is_active = true 
+    LIMIT 1;
+
+    IF v_code IS NULL THEN
+        -- Générer un code ou utiliser le code personnalisé fourni
+        IF p_custom_code IS NOT NULL AND trim(p_custom_code) <> '' THEN
+            v_code := UPPER(trim(p_custom_code));
+        ELSE
+            -- Code automatique : 3 premières lettres du lycée + Année + PROF (ex: LOT-2026-PROF)
+            v_code := UPPER(REGEXP_REPLACE(SUBSTRING(v_req.school_name FROM 1 FOR 3), '[^a-zA-Z]', 'X', 'g')) 
+                      || '-' || TO_CHAR(NOW(), 'YYYY') || '-PROF';
+        END IF;
+
+        INSERT INTO public.school_access_codes (school_id, code)
+        VALUES (v_school_id, v_code);
+    END IF;
+
+    -- 4. Mettre à jour le ticket
+    UPDATE public.access_requests 
+    SET status = 'approved', 
+        school_id = v_school_id, 
+        processed_at = now()
+    WHERE id = p_request_id;
+
+    -- 5. Retourner le résumé
+    RETURN QUERY
+    SELECT 
+        v_req.school_name,
+        v_code,
+        v_req.full_name,
+        v_req.phone,
+        v_req.email;
+END;
+$$;
+
+
+-- B. Fonction pour rejeter une demande
+DROP FUNCTION IF EXISTS public.reject_access_request(UUID);
+CREATE OR REPLACE FUNCTION public.reject_access_request(p_request_id UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    -- Contrôle de sécurité : seul l'admin peut rejeter
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    UPDATE public.access_requests 
+    SET status = 'rejected', 
+        processed_at = now()
+    WHERE id = p_request_id;
+
+    RETURN true;
+END;
+$$;
+
