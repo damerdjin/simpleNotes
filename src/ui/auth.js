@@ -225,20 +225,39 @@ export async function checkAuth() {
             throw new Error('Not authenticated');
         }
 
-        // Vérifier si le compte est bloqué par l'administrateur
-        if (session.user) {
+        // Vérifier si le compte ou son établissement est bloqué par l'administrateur
+        if (session.user && session.user.email !== 'oudjenaz31@gmail.com') {
             const { data: profile } = await supabase
                 .from('users')
-                .select('is_blocked')
+                .select('is_blocked, school_id')
                 .eq('id', session.user.id)
                 .maybeSingle();
 
-            if (profile && profile.is_blocked) {
-                await supabase.auth.signOut();
-                document.cookie = "auth_token=; path=/; max-age=0; SameSite=Lax; Secure";
-                alert("Votre compte a été suspendu par l'administrateur. Veuillez contacter l'établissement.");
-                window.location.href = '/login.html';
-                return null;
+            if (profile) {
+                if (profile.is_blocked) {
+                    await supabase.auth.signOut();
+                    document.cookie = "auth_token=; path=/; max-age=0; SameSite=Lax; Secure";
+                    alert("Votre compte enseignant a été suspendu par l'administration.");
+                    window.location.href = '/login.html';
+                    return null;
+                }
+
+                if (profile.school_id) {
+                    const { data: school } = await supabase
+                        .from('schools')
+                        .select('is_blocked, name, block_reason')
+                        .eq('id', profile.school_id)
+                        .maybeSingle();
+
+                    if (school && school.is_blocked) {
+                        await supabase.auth.signOut();
+                        document.cookie = "auth_token=; path=/; max-age=0; SameSite=Lax; Secure";
+                        const motif = school.block_reason ? ` (Motif : ${school.block_reason})` : '';
+                        alert(`L'accès pour l'établissement "${school.name}" est actuellement suspendu${motif}. Veuillez contacter la direction de votre établissement.`);
+                        window.location.href = '/login.html';
+                        return null;
+                    }
+                }
             }
         }
         

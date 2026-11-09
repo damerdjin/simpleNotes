@@ -950,6 +950,7 @@ RETURNS TABLE (
     wilaya TEXT,
     city TEXT,
     is_blocked BOOLEAN,
+    school_is_blocked BOOLEAN,
     created_at TIMESTAMPTZ,
     last_sign_in_at TIMESTAMPTZ,
     classes_count BIGINT
@@ -974,6 +975,7 @@ BEGIN
         COALESCE(u.wilaya, '') AS wilaya,
         COALESCE(u.city, '') AS city,
         COALESCE(u.is_blocked, false) AS is_blocked,
+        COALESCE(s.is_blocked, false) AS school_is_blocked,
         u.created_at,
         au.last_sign_in_at,
         COALESCE(tc.cnt, 0)::BIGINT AS classes_count
@@ -1031,6 +1033,101 @@ BEGIN
 
     DELETE FROM auth.users WHERE id = p_user_id;
     DELETE FROM public.users WHERE id = p_user_id;
+
+    RETURN true;
+END;
+$$;
+
+
+-- ==============================================================================
+-- 11. GESTION DU BLOCAGE DES ÉTABLISSEMENTS (ABONNEMENT / MOTIF ADMINISTRATIF)
+-- ==============================================================================
+
+ALTER TABLE public.schools ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.schools ADD COLUMN IF NOT EXISTS block_reason TEXT;
+
+DROP POLICY IF EXISTS "Admin can manage schools" ON public.schools;
+CREATE POLICY "Admin can manage schools" 
+    ON public.schools 
+    FOR ALL 
+    USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
+
+DROP FUNCTION IF EXISTS public.admin_get_schools();
+CREATE OR REPLACE FUNCTION public.admin_get_schools()
+RETURNS TABLE (
+    school_id UUID,
+    name TEXT,
+    commune_id INTEGER,
+    commune_name TEXT,
+    wilaya_name TEXT,
+    is_blocked BOOLEAN,
+    block_reason TEXT,
+    active_code TEXT,
+    teachers_count BIGINT,
+    created_at TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+#variable_conflict use_column
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    RETURN QUERY
+    SELECT 
+        s.id::UUID AS school_id,
+        s.name::TEXT AS name,
+        s.commune_id::INTEGER AS commune_id,
+        COALESCE(c.name_fr, '')::TEXT AS commune_name,
+        COALESCE(w.name_fr, '')::TEXT AS wilaya_name,
+        COALESCE(s.is_blocked, false)::BOOLEAN AS is_blocked,
+        s.block_reason::TEXT AS block_reason,
+        COALESCE(sac.code, 'AUCUN')::TEXT AS active_code,
+        COALESCE(tc.cnt, 0)::BIGINT AS teachers_count,
+        s.created_at::TIMESTAMPTZ AS created_at
+    FROM public.schools s
+    LEFT JOIN public.communes c ON c.id = s.commune_id
+    LEFT JOIN public.wilayas w ON w.id = c.wilaya_id
+    LEFT JOIN LATERAL (
+        SELECT sc.code 
+        FROM public.school_access_codes sc 
+        WHERE sc.school_id = s.id AND sc.is_active = true 
+        ORDER BY sc.created_at DESC 
+        LIMIT 1
+    ) sac ON true
+    LEFT JOIN (
+        SELECT u.school_id AS sch_id, COUNT(*) AS cnt 
+        FROM public.users u
+        WHERE u.school_id IS NOT NULL 
+        GROUP BY u.school_id
+    ) tc ON tc.sch_id = s.id
+    ORDER BY s.name ASC;
+END;
+$$;
+
+DROP FUNCTION IF EXISTS public.admin_toggle_school_block(UUID, BOOLEAN, TEXT);
+CREATE OR REPLACE FUNCTION public.admin_toggle_school_block(
+    p_school_id UUID, 
+    p_blocked BOOLEAN, 
+    p_reason TEXT DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    UPDATE public.schools 
+    SET is_blocked = p_blocked,
+        block_reason = CASE WHEN p_blocked THEN COALESCE(NULLIF(TRIM(p_reason), ''), 'Abonnement ou motif administratif') ELSE NULL END
+    WHERE id = p_school_id;
 
     RETURN true;
 END;
