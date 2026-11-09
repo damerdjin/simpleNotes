@@ -159,3 +159,124 @@ BEGIN
 END;
 $$;
 
+
+-- ==============================================================================
+-- 4. GESTION DES COMPTES ENSEIGNANTS (VISUALISATION, BLOCAGE, SUPPRESSION)
+-- ==============================================================================
+
+-- Colonnes de statut et nom complet sur public.users
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS full_name TEXT;
+
+-- Mettre à jour les noms existants depuis raw_user_meta_data si vides
+UPDATE public.users u
+SET full_name = au.raw_user_meta_data->>'full_name'
+FROM auth.users au
+WHERE au.id = u.id AND (u.full_name IS NULL OR u.full_name = '');
+
+-- A. Fonction pour lister tous les enseignants avec leurs établissements et classes
+DROP FUNCTION IF EXISTS public.admin_get_teachers();
+CREATE OR REPLACE FUNCTION public.admin_get_teachers()
+RETURNS TABLE (
+    user_id UUID,
+    email TEXT,
+    full_name TEXT,
+    school_id UUID,
+    school_name TEXT,
+    wilaya TEXT,
+    city TEXT,
+    is_blocked BOOLEAN,
+    created_at TIMESTAMPTZ,
+    last_sign_in_at TIMESTAMPTZ,
+    classes_count BIGINT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+#variable_conflict use_column
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    RETURN QUERY
+    SELECT 
+        u.id AS user_id,
+        u.email,
+        COALESCE(u.full_name, au.raw_user_meta_data->>'full_name', 'Enseignant') AS full_name,
+        u.school_id,
+        COALESCE(s.name, 'Établissement non assigné') AS school_name,
+        COALESCE(u.wilaya, '') AS wilaya,
+        COALESCE(u.city, '') AS city,
+        COALESCE(u.is_blocked, false) AS is_blocked,
+        u.created_at,
+        au.last_sign_in_at,
+        COALESCE(tc.cnt, 0)::BIGINT AS classes_count
+    FROM public.users u
+    LEFT JOIN auth.users au ON au.id = u.id
+    LEFT JOIN public.schools s ON s.id = u.school_id
+    LEFT JOIN (
+        SELECT ptc.user_id AS teacher_id, COUNT(*) AS cnt 
+        FROM public.teacher_classes ptc 
+        GROUP BY ptc.user_id
+    ) tc ON tc.teacher_id = u.id
+    ORDER BY u.created_at DESC;
+END;
+$$;
+
+
+-- B. Fonction pour bloquer / débloquer un compte enseignant
+DROP FUNCTION IF EXISTS public.admin_toggle_user_block(UUID, BOOLEAN);
+CREATE OR REPLACE FUNCTION public.admin_toggle_user_block(p_user_id UUID, p_blocked BOOLEAN)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    -- Protection : l'administrateur ne peut pas se bloquer lui-même
+    IF EXISTS (SELECT 1 FROM auth.users WHERE id = p_user_id AND email = 'oudjenaz31@gmail.com') THEN
+        RAISE EXCEPTION 'Action impossible : vous ne pouvez pas bloquer le compte administrateur.';
+    END IF;
+
+    UPDATE public.users 
+    SET is_blocked = p_blocked 
+    WHERE id = p_user_id;
+
+    RETURN true;
+END;
+$$;
+
+
+-- C. Fonction pour supprimer définitivement un compte enseignant
+DROP FUNCTION IF EXISTS public.admin_delete_user(UUID);
+CREATE OR REPLACE FUNCTION public.admin_delete_user(p_user_id UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    -- Protection : l'administrateur ne peut pas se supprimer lui-même
+    IF EXISTS (SELECT 1 FROM auth.users WHERE id = p_user_id AND email = 'oudjenaz31@gmail.com') THEN
+        RAISE EXCEPTION 'Action impossible : vous ne pouvez pas supprimer le compte administrateur.';
+    END IF;
+
+    -- Suppression en cascade : de auth.users et public.users
+    DELETE FROM auth.users WHERE id = p_user_id;
+    DELETE FROM public.users WHERE id = p_user_id;
+
+    RETURN true;
+END;
+$$;
+
+

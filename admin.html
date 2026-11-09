@@ -3,13 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Administration - Gestion des Accès</title>
+    <title>Administration - simpleNotes</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         .badge-pending { background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
         .badge-approved { background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
         .badge-rejected { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .badge-blocked { background-color: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+        .badge-active { background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
     </style>
 </head>
 <body class="bg-slate-100 min-h-screen text-slate-800 antialiased font-sans">
@@ -28,7 +30,7 @@
                             Super-Admin
                         </span>
                     </div>
-                    <span class="text-xs text-slate-500">Gestion des accès & établissements</span>
+                    <span class="text-xs text-slate-500">Gestion des accès & comptes</span>
                 </div>
             </div>
 
@@ -45,11 +47,11 @@
         </div>
     </header>
 
-    <!-- Main Content -->
+    <!-- Main Container -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
-        <!-- Welcome banner -->
-        <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- Header Banner -->
+        <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold text-slate-900">Portail d'Administration</h1>
                 <p class="text-xs sm:text-sm text-slate-500 mt-1">
@@ -64,81 +66,182 @@
             </div>
         </div>
 
-        <!-- KPI Cards -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-bold text-amber-700 uppercase tracking-wider">En attente</span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+        <!-- Onglets principaux : Demandes d'accès / Comptes Enseignants -->
+        <div class="flex items-center gap-2 mb-8 border-b border-slate-200 pb-3">
+            <button id="nav-btn-requests" class="px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-purple-600 text-white shadow-xs transition-all flex items-center gap-2">
+                <i class="fa-solid fa-inbox"></i>
+                <span>Demandes d'accès (Tickets)</span>
+                <span id="badge-nav-pending" class="bg-amber-400 text-slate-900 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full hidden">0</span>
+            </button>
+            <button id="nav-btn-teachers" class="px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-white text-slate-600 hover:text-slate-900 border border-slate-200 transition-all flex items-center gap-2">
+                <i class="fa-solid fa-users"></i>
+                <span>Comptes Enseignants</span>
+                <span id="badge-nav-teachers-total" class="bg-slate-100 text-slate-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+            </button>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- SECTION 1 : DEMANDES D'ACCÈS (TICKETS)                         -->
+        <!-- ============================================================== -->
+        <div id="section-requests">
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-amber-700 uppercase tracking-wider">En attente</span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-pending">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Demandes à traiter</div>
                 </div>
-                <div class="text-3xl font-extrabold text-slate-900" id="kpi-pending">0</div>
-                <div class="text-[11px] text-slate-500 mt-1">Demandes à traiter</div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Validées</span>
+                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-approved">0</div>
+                    <div class="text-[11px] text-emerald-600 font-semibold mt-1" id="kpi-approved-sub">0 connecté(s)</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-red-700 uppercase tracking-wider">Rejetées</span>
+                        <i class="fa-solid fa-circle-xmark text-red-400"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-rejected">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Demandes refusées</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Total Tickets</span>
+                        <i class="fa-solid fa-inbox text-blue-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-total">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Toutes demandes</div>
+                </div>
             </div>
 
-            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Validées</span>
-                    <i class="fa-solid fa-circle-check text-emerald-500"></i>
+            <!-- Filters -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 mb-6">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-1.5 p-1 bg-slate-100 rounded-lg w-full sm:w-auto">
+                        <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition-colors bg-white text-slate-900 shadow-xs" data-status="pending">
+                            En attente (<span id="tab-count-pending">0</span>)
+                        </button>
+                        <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="approved">
+                            Validées
+                        </button>
+                        <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="rejected">
+                            Rejetées
+                        </button>
+                        <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="all">
+                            Toutes
+                        </button>
+                    </div>
+
+                    <div class="relative w-full sm:w-72">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                        <input type="text" id="search-input" placeholder="Rechercher nom, lycée, ville, tél..."
+                            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
                 </div>
-                <div class="text-3xl font-extrabold text-slate-900" id="kpi-approved">0</div>
-                <div class="text-[11px] text-emerald-600 font-semibold mt-1" id="kpi-approved-sub">0 connecté(s)</div>
             </div>
 
-            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-bold text-red-700 uppercase tracking-wider">Rejetées</span>
-                    <i class="fa-solid fa-circle-xmark text-red-400"></i>
+            <!-- Requests List -->
+            <div id="requests-container" class="space-y-4">
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                    <p>Chargement des demandes...</p>
                 </div>
-                <div class="text-3xl font-extrabold text-slate-900" id="kpi-rejected">0</div>
-                <div class="text-[11px] text-slate-500 mt-1">Demandes refusées</div>
-            </div>
-
-            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Total Tickets</span>
-                    <i class="fa-solid fa-inbox text-blue-500"></i>
-                </div>
-                <div class="text-3xl font-extrabold text-slate-900" id="kpi-total">0</div>
-                <div class="text-[11px] text-slate-500 mt-1">Toutes demandes</div>
             </div>
         </div>
 
-        <!-- Section Navigation & Filters -->
-        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 mb-6">
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
-                
-                <!-- Filter Tabs -->
-                <div class="flex items-center gap-1.5 p-1 bg-slate-100 rounded-lg w-full sm:w-auto">
-                    <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition-colors bg-white text-slate-900 shadow-xs" data-status="pending">
-                        En attente (<span id="tab-count-pending">0</span>)
-                    </button>
-                    <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="approved">
-                        Validées
-                    </button>
-                    <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="rejected">
-                        Rejetées
-                    </button>
-                    <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="all">
-                        Toutes
-                    </button>
+        <!-- ============================================================== -->
+        <!-- SECTION 2 : COMPTES ENSEIGNANTS                                -->
+        <!-- ============================================================== -->
+        <div id="section-teachers" class="hidden">
+            <!-- KPI Cards Teachers -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">Total Enseignants</span>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-t-total">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Comptes enregistrés</div>
                 </div>
 
-                <!-- Search Input -->
-                <div class="relative w-full sm:w-72">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                    <input type="text" id="search-input" placeholder="Rechercher nom, lycée, ville, tél..."
-                        class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider block mb-2">Comptes Actifs</span>
+                    <div class="text-3xl font-extrabold text-emerald-700" id="kpi-t-active">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Accès autorisé</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <span class="text-xs font-bold text-red-700 uppercase tracking-wider block mb-2">Comptes Bloqués</span>
+                    <div class="text-3xl font-extrabold text-red-600" id="kpi-t-blocked">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Accès suspendu</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <span class="text-xs font-bold text-purple-700 uppercase tracking-wider block mb-2">Établissements</span>
+                    <div class="text-3xl font-extrabold text-purple-900" id="kpi-t-schools">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Lycées couverts</div>
+                </div>
+            </div>
+
+            <!-- Cascade Filters for Teachers -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 mb-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Filtrer par Wilaya</label>
+                        <select id="filter-t-wilaya" class="w-full text-xs py-1.5 px-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Toutes les wilayas</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Filtrer par Commune</label>
+                        <select id="filter-t-city" class="w-full text-xs py-1.5 px-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Toutes les communes</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Filtrer par Établissement</label>
+                        <select id="filter-t-school" class="w-full text-xs py-1.5 px-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Tous les établissements</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Statut du compte</label>
+                        <select id="filter-t-status" class="w-full text-xs py-1.5 px-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Tous les statuts</option>
+                            <option value="active">Actifs uniquement</option>
+                            <option value="blocked">Bloqués uniquement</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Recherche</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input type="text" id="search-teachers-input" placeholder="Nom ou email..."
+                                class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teachers List Container -->
+            <div id="teachers-container" class="space-y-4">
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                    <p>Chargement des enseignants...</p>
                 </div>
             </div>
         </div>
 
-        <!-- Requests List -->
-        <div id="requests-container" class="space-y-4">
-            <div class="text-center py-12 text-slate-400 text-sm">
-                <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
-                <p>Chargement des demandes d'accès...</p>
-            </div>
-        </div>
     </main>
 
     <!-- Modal : Validation de la demande -->
@@ -192,13 +295,11 @@
                 <h3 class="text-lg font-bold text-slate-900 mb-1">Demande validée avec succès !</h3>
                 <p class="text-xs text-slate-500 mb-4">Voici le code généré et le message pré-rempli à envoyer au professeur :</p>
 
-                <!-- Code Badge -->
                 <div class="p-3.5 bg-purple-50 border border-purple-200 rounded-xl text-center mb-4">
                     <span class="text-xs text-purple-700 font-semibold block mb-1">Code d'accès établissement :</span>
                     <span class="text-2xl font-extrabold font-mono text-purple-900 tracking-wider" id="share-code-display"></span>
                 </div>
 
-                <!-- Template Message -->
                 <div class="mb-4">
                     <label class="block text-xs font-bold text-slate-700 mb-1">Message pour le professeur (SMS / WhatsApp / Email) :</label>
                     <textarea id="share-message-text" rows="5" readonly
@@ -229,7 +330,9 @@
 
         const ADMIN_EMAIL = 'oudjenaz31@gmail.com';
         let allRequests = [];
+        let allTeachers = [];
         let currentFilter = 'pending';
+        let activeSection = 'requests'; // 'requests' or 'teachers'
         let activeRequestId = null;
         let activeRequestObj = null;
 
@@ -251,11 +354,36 @@
         }
 
         const user = await checkAdminAuth();
-        if (!user) {
-            throw new Error('Unauthorized');
+        if (!user) throw new Error('Unauthorized');
+
+        // 2. Navigation entre sections
+        const navBtnRequests = document.getElementById('nav-btn-requests');
+        const navBtnTeachers = document.getElementById('nav-btn-teachers');
+        const sectionRequests = document.getElementById('section-requests');
+        const sectionTeachers = document.getElementById('section-teachers');
+        const badgeNavPending = document.getElementById('badge-nav-pending');
+        const badgeNavTeachersTotal = document.getElementById('badge-nav-teachers-total');
+
+        function switchSection(section) {
+            activeSection = section;
+            if (section === 'requests') {
+                navBtnRequests.className = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-purple-600 text-white shadow-xs transition-all flex items-center gap-2';
+                navBtnTeachers.className = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-white text-slate-600 hover:text-slate-900 border border-slate-200 transition-all flex items-center gap-2';
+                sectionRequests.classList.remove('hidden');
+                sectionTeachers.classList.add('hidden');
+            } else {
+                navBtnTeachers.className = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-purple-600 text-white shadow-xs transition-all flex items-center gap-2';
+                navBtnRequests.className = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-white text-slate-600 hover:text-slate-900 border border-slate-200 transition-all flex items-center gap-2';
+                sectionTeachers.classList.remove('hidden');
+                sectionRequests.classList.add('hidden');
+                if (allTeachers.length === 0) loadTeachers();
+            }
         }
 
-        // 2. DOM Elements
+        navBtnRequests.addEventListener('click', () => switchSection('requests'));
+        navBtnTeachers.addEventListener('click', () => switchSection('teachers'));
+
+        // 3. Demandes d'accès DOM
         const requestsContainer = document.getElementById('requests-container');
         const kpiPending = document.getElementById('kpi-pending');
         const kpiApproved = document.getElementById('kpi-approved');
@@ -283,15 +411,39 @@
         const shareWaBtn = document.getElementById('share-wa-btn');
         const shareModalClose = document.getElementById('share-modal-close');
 
-        // 3. Charger les demandes
-        async function loadRequests() {
-            requestsContainer.innerHTML = `
-                <div class="text-center py-12 text-slate-400 text-sm">
-                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
-                    <p>Chargement des demandes...</p>
-                </div>
-            `;
+        // 4. Enseignants DOM
+        const teachersContainer = document.getElementById('teachers-container');
+        const kpiTTotal = document.getElementById('kpi-t-total');
+        const kpiTActive = document.getElementById('kpi-t-active');
+        const kpiTBlocked = document.getElementById('kpi-t-blocked');
+        const kpiTSchools = document.getElementById('kpi-t-schools');
+        const filterTWilaya = document.getElementById('filter-t-wilaya');
+        const filterTCity = document.getElementById('filter-t-city');
+        const filterTSchool = document.getElementById('filter-t-school');
+        const filterTStatus = document.getElementById('filter-t-status');
+        const searchTeachersInput = document.getElementById('search-teachers-input');
 
+        // Helpers formatage
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('fr-FR', {
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        function getWhatsAppUrl(phone, message = '') {
+            if (!phone) return '#';
+            const clean = phone.replace(/\D/g, '');
+            const intlPhone = clean.startsWith('0') ? '213' + clean.substring(1) : clean;
+            return `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
+        }
+
+        // ==============================================================
+        // CHARGEMENT DES DEMANDES D'ACCÈS
+        // ==============================================================
+        async function loadRequests() {
             try {
                 const { data, error } = await supabase
                     .from('access_requests')
@@ -299,21 +451,16 @@
                     .order('created_at', { ascending: false });
 
                 if (error) throw error;
-
                 allRequests = data || [];
-                updateKPIs();
+                updateRequestsKPIs();
                 renderRequests();
             } catch (err) {
                 console.error(err);
-                requestsContainer.innerHTML = `
-                    <div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">
-                        Erreur lors du chargement des demandes : ${err.message}
-                    </div>
-                `;
+                requestsContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${err.message}</div>`;
             }
         }
 
-        function updateKPIs() {
+        function updateRequestsKPIs() {
             const pending = allRequests.filter(r => r.status === 'pending').length;
             const approved = allRequests.filter(r => r.status === 'approved').length;
             const rejected = allRequests.filter(r => r.status === 'rejected').length;
@@ -326,35 +473,20 @@
             kpiRejected.textContent = rejected;
             kpiTotal.textContent = allRequests.length;
             tabCountPending.textContent = pending;
+
+            if (pending > 0) {
+                badgeNavPending.textContent = pending;
+                badgeNavPending.classList.remove('hidden');
+            } else {
+                badgeNavPending.classList.add('hidden');
+            }
         }
 
-        // Formatage de la date
-        function formatDate(dateStr) {
-            if (!dateStr) return '';
-            const d = new Date(dateStr);
-            return d.toLocaleDateString('fr-FR', {
-                day: '2-digit', month: 'short', year: 'numeric',
-                hour: '2-digit', minute: '2-digit'
-            });
-        }
-
-        // Nettoyage téléphone pour WhatsApp
-        function getWhatsAppUrl(phone, message = '') {
-            if (!phone) return '#';
-            const clean = phone.replace(/\D/g, '');
-            const intlPhone = clean.startsWith('0') ? '213' + clean.substring(1) : clean;
-            return `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
-        }
-
-        // 4. Rendu de la liste
         function renderRequests() {
             const query = searchInput.value.trim().toLowerCase();
 
             const filtered = allRequests.filter(r => {
-                // Filtre par statut
                 if (currentFilter !== 'all' && r.status !== currentFilter) return false;
-
-                // Filtre par recherche
                 if (query) {
                     const haystack = `${r.full_name} ${r.email} ${r.phone} ${r.school_name} ${r.city} ${r.wilaya} ${r.subject}`.toLowerCase();
                     if (!haystack.includes(query)) return false;
@@ -367,7 +499,6 @@
                     <div class="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-400">
                         <i class="fa-solid fa-folder-open text-3xl mb-2 text-slate-300"></i>
                         <p class="text-sm font-semibold">Aucune demande trouvée</p>
-                        <p class="text-xs text-slate-400 mt-1">Aucun ticket ne correspond aux critères sélectionnés.</p>
                     </div>
                 `;
                 return;
@@ -396,7 +527,6 @@
                                 <span class="text-xs text-slate-400">${formatDate(req.created_at)}</span>
                             </div>
                             
-                            <!-- Actions si en attente -->
                             ${isPending ? `
                                 <div class="flex items-center gap-2">
                                     <button onclick="window.rejectRequest('${req.id}')" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
@@ -410,21 +540,19 @@
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <!-- Col 1 : Enseignant -->
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Enseignant</span>
                                 <div class="font-bold text-slate-900 text-sm">${req.full_name}</div>
                                 <div class="text-xs text-purple-700 font-semibold mt-0.5">${req.subject || 'Matière non précisée'}</div>
                             </div>
 
-                            <!-- Col 2 : Coordonnées -->
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Coordonnées</span>
                                 <div class="flex items-center gap-2 text-xs text-slate-700 mb-1">
                                     <i class="fa-solid fa-phone text-slate-400 w-3"></i>
                                     <a href="tel:${req.phone}" class="font-bold text-blue-600 hover:underline">${req.phone || 'Non renseigné'}</a>
                                     ${req.phone ? `
-                                        <a href="${getWhatsAppUrl(req.phone, 'Bonjour M./Mme ' + req.full_name)}" target="_blank" class="text-emerald-600 hover:text-emerald-700 ml-1" title="Discuter sur WhatsApp">
+                                        <a href="${getWhatsAppUrl(req.phone, 'Bonjour M./Mme ' + req.full_name)}" target="_blank" class="text-emerald-600 hover:text-emerald-700 ml-1" title="WhatsApp">
                                             <i class="fa-brands fa-whatsapp text-sm"></i>
                                         </a>
                                     ` : ''}
@@ -435,7 +563,6 @@
                                 </div>
                             </div>
 
-                            <!-- Col 3 : Établissement -->
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Établissement</span>
                                 <div class="font-bold text-slate-800 text-xs">${req.school_name}</div>
@@ -445,7 +572,6 @@
                             </div>
                         </div>
 
-                        <!-- Suivi de la première connexion -->
                         ${isApproved ? `
                             <div class="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                                 <span class="text-slate-500 font-medium flex items-center gap-1.5">
@@ -467,7 +593,7 @@
                         ` : ''}
 
                         ${req.message ? `
-                            <div class="mt-3.5 pt-3 border-t border-slate-100 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg italic">
+                            <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg italic">
                                 <span class="font-bold not-italic text-slate-700">Message :</span> "${req.message}"
                             </div>
                         ` : ''}
@@ -476,12 +602,197 @@
             }).join('');
         }
 
-        // 5. Gestion des filtres
+        // ==============================================================
+        // CHARGEMENT & GESTION DES COMPTES ENSEIGNANTS
+        // ==============================================================
+        async function loadTeachers() {
+            teachersContainer.innerHTML = `
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                    <p>Chargement des enseignants...</p>
+                </div>
+            `;
+
+            try {
+                const { data, error } = await supabase.rpc('admin_get_teachers');
+                if (error) throw error;
+
+                allTeachers = data || [];
+                populateTeacherFilterDropdowns();
+                updateTeachersKPIs();
+                renderTeachers();
+            } catch (err) {
+                console.error(err);
+                teachersContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${err.message}</div>`;
+            }
+        }
+
+        function populateTeacherFilterDropdowns() {
+            const wilayas = Array.from(new Set(allTeachers.map(t => t.wilaya).filter(Boolean))).sort();
+            const cities = Array.from(new Set(allTeachers.map(t => t.city).filter(Boolean))).sort();
+            const schools = Array.from(new Set(allTeachers.map(t => t.school_name).filter(Boolean))).sort();
+
+            filterTWilaya.innerHTML = '<option value="">Toutes les wilayas</option>' + wilayas.map(w => `<option value="${w}">${w}</option>`).join('');
+            filterTCity.innerHTML = '<option value="">Toutes les communes</option>' + cities.map(c => `<option value="${c}">${c}</option>`).join('');
+            filterTSchool.innerHTML = '<option value="">Tous les établissements</option>' + schools.map(s => `<option value="${s}">${s}</option>`).join('');
+        }
+
+        function updateTeachersKPIs() {
+            const total = allTeachers.length;
+            const blocked = allTeachers.filter(t => t.is_blocked).length;
+            const active = total - blocked;
+            const schoolsCount = new Set(allTeachers.map(t => t.school_id).filter(Boolean)).size;
+
+            kpiTTotal.textContent = total;
+            kpiTActive.textContent = active;
+            kpiTBlocked.textContent = blocked;
+            kpiTSchools.textContent = schoolsCount;
+            badgeNavTeachersTotal.textContent = total;
+        }
+
+        function renderTeachers() {
+            const query = searchTeachersInput.value.trim().toLowerCase();
+            const selectedWilaya = filterTWilaya.value;
+            const selectedCity = filterTCity.value;
+            const selectedSchool = filterTSchool.value;
+            const selectedStatus = filterTStatus.value;
+
+            const filtered = allTeachers.filter(t => {
+                if (selectedWilaya && t.wilaya !== selectedWilaya) return false;
+                if (selectedCity && t.city !== selectedCity) return false;
+                if (selectedSchool && t.school_name !== selectedSchool) return false;
+                if (selectedStatus === 'active' && t.is_blocked) return false;
+                if (selectedStatus === 'blocked' && !t.is_blocked) return false;
+
+                if (query) {
+                    const haystack = `${t.full_name} ${t.email} ${t.school_name} ${t.city} ${t.wilaya}`.toLowerCase();
+                    if (!haystack.includes(query)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                teachersContainer.innerHTML = `
+                    <div class="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-400">
+                        <i class="fa-solid fa-user-slash text-3xl mb-2 text-slate-300"></i>
+                        <p class="text-sm font-semibold">Aucun enseignant trouvé</p>
+                        <p class="text-xs text-slate-400 mt-1">Modifiez vos filtres de recherche.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            teachersContainer.innerHTML = filtered.map(t => {
+                const isBlocked = t.is_blocked;
+                const isAdmin = t.email === ADMIN_EMAIL;
+
+                return `
+                    <div class="bg-white rounded-xl border ${isBlocked ? 'border-red-200 bg-red-50/20' : 'border-slate-200'} shadow-xs p-5 transition-all">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full ${isBlocked ? 'bg-red-100 text-red-600' : 'bg-purple-100 text-purple-700'} font-bold flex items-center justify-center text-sm shrink-0">
+                                    ${(t.full_name || t.email).charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-slate-900 text-sm">${t.full_name || 'Enseignant'}</span>
+                                        ${isAdmin ? '<span class="bg-purple-100 text-purple-700 text-[10px] font-bold px-1.5 py-0.5 rounded">Super-Admin</span>' : ''}
+                                        ${isBlocked ? '<span class="badge-blocked text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-lock mr-1"></i>Bloqué</span>' : '<span class="badge-active text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-circle-check mr-1"></i>Actif</span>'}
+                                    </div>
+                                    <div class="text-xs text-slate-500">${t.email}</div>
+                                </div>
+                            </div>
+
+                            <!-- Actions Bloquer / Supprimer (Interdit sur l'admin) -->
+                            ${!isAdmin ? `
+                                <div class="flex items-center gap-2">
+                                    ${isBlocked ? `
+                                        <button onclick="window.toggleUserBlock('${t.user_id}', false)" class="px-3 py-1.5 rounded-lg border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors">
+                                            <i class="fa-solid fa-unlock mr-1"></i>Débloquer
+                                        </button>
+                                    ` : `
+                                        <button onclick="window.toggleUserBlock('${t.user_id}', true)" class="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 text-xs font-bold transition-colors">
+                                            <i class="fa-solid fa-ban mr-1"></i>Bloquer
+                                        </button>
+                                    `}
+                                    <button onclick="window.deleteTeacher('${t.user_id}', '${(t.full_name || t.email).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
+                                        <i class="fa-solid fa-trash-can mr-1"></i>Supprimer
+                                    </button>
+                                </div>
+                            ` : '<span class="text-xs text-slate-400 italic">Compte principal protégé</span>'}
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Établissement</span>
+                                <div class="font-bold text-slate-800">${t.school_name}</div>
+                                <div class="text-slate-500 text-[11px] mt-0.5">${t.city || ''} (${t.wilaya || ''})</div>
+                            </div>
+
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Activité</span>
+                                <div class="text-slate-700 font-semibold">
+                                    <i class="fa-solid fa-users-rectangle text-purple-600 mr-1"></i>${t.classes_count} classe(s) assignée(s)
+                                </div>
+                                <div class="text-slate-500 text-[11px] mt-0.5">Inscrit le ${formatDate(t.created_at)}</div>
+                            </div>
+
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Dernière connexion</span>
+                                <div class="text-slate-700 font-medium">
+                                    ${t.last_sign_in_at ? formatDate(t.last_sign_in_at) : '<span class="text-slate-400 italic">Jamais connecté</span>'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Écouteurs filtres enseignants
+        [filterTWilaya, filterTCity, filterTSchool, filterTStatus].forEach(select => {
+            select.addEventListener('change', renderTeachers);
+        });
+        searchTeachersInput.addEventListener('input', renderTeachers);
+
+        // Actions Bloquer / Débloquer
+        window.toggleUserBlock = async (userId, shouldBlock) => {
+            const actionText = shouldBlock ? 'bloquer' : 'débloquer';
+            if (!confirm(`Confirmez-vous vouloir ${actionText} cet enseignant ?`)) return;
+
+            try {
+                const { error } = await supabase.rpc('admin_toggle_user_block', {
+                    p_user_id: userId,
+                    p_blocked: shouldBlock
+                });
+                if (error) throw error;
+                await loadTeachers();
+            } catch (err) {
+                alert(`Erreur : ${err.message}`);
+            }
+        };
+
+        // Action Supprimer
+        window.deleteTeacher = async (userId, teacherName) => {
+            if (!confirm(`⚠️ ATTENTION : Êtes-vous sûr de vouloir supprimer définitivement le compte de ${teacherName} ?\n\nCette action supprimera ses accès et ses devoirs associés.`)) {
+                return;
+            }
+
+            try {
+                const { error } = await supabase.rpc('admin_delete_user', {
+                    p_user_id: userId
+                });
+                if (error) throw error;
+                await loadTeachers();
+            } catch (err) {
+                alert(`Erreur lors de la suppression : ${err.message}`);
+            }
+        };
+
+        // Écouteurs filtres tickets
         filterTabs.forEach(tab => {
             tab.addEventListener('click', () => {
-                filterTabs.forEach(t => {
-                    t.className = 'filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors';
-                });
+                filterTabs.forEach(t => t.className = 'filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors');
                 tab.className = 'filter-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition-colors bg-white text-slate-900 shadow-xs';
                 currentFilter = tab.dataset.status;
                 renderRequests();
@@ -489,26 +800,26 @@
         });
 
         searchInput.addEventListener('input', renderRequests);
-        refreshBtn.addEventListener('click', loadRequests);
+        refreshBtn.addEventListener('click', () => {
+            if (activeSection === 'requests') loadRequests();
+            else loadTeachers();
+        });
 
         logoutBtn.addEventListener('click', async () => {
             await supabase.auth.signOut();
             window.location.href = '/login.html';
         });
 
-        // 6. Modal Validation
+        // Modals Tickets
         window.openApproveModal = (requestId) => {
             const req = allRequests.find(r => r.id === requestId);
             if (!req) return;
-
             activeRequestId = requestId;
             activeRequestObj = req;
-
             modalTeacherInfo.textContent = `${req.full_name} (${req.phone || req.email})`;
             modalSchoolName.textContent = req.school_name;
             modalSubject.textContent = req.subject || 'Non spécifiée';
             customCodeInput.value = '';
-
             approveModal.classList.remove('hidden');
         };
 
@@ -520,7 +831,6 @@
 
         modalConfirmBtn.addEventListener('click', async () => {
             if (!activeRequestId) return;
-
             modalConfirmBtn.disabled = true;
             modalConfirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Validation...';
 
@@ -531,15 +841,12 @@
                     p_request_id: activeRequestId,
                     p_custom_code: customCode
                 });
-
                 if (error) throw error;
 
                 approveModal.classList.add('hidden');
-
                 const res = data && data.length > 0 ? data[0] : null;
                 const assignedCode = res ? res.code : (customCode || 'CODE_ATTRIBUE');
 
-                // Préparer le message pour l'enseignant
                 const teacherName = activeRequestObj.full_name;
                 const schoolName = activeRequestObj.school_name;
                 const message = `Bonjour M./Mme ${teacherName},\nVotre demande d'accès à simpleNotes pour le ${schoolName} a été validée avec succès !\n\nVotre code d'accès établissement est : ${assignedCode}\n\nRendez-vous sur l'application, cliquez sur "Créer un compte", puis entrez ce code pour finaliser votre inscription.\nVous pouvez aussi le partager avec vos collègues du même lycée.\nBonne utilisation !`;
@@ -547,10 +854,8 @@
                 shareCodeDisplay.textContent = assignedCode;
                 shareMessageText.value = message;
                 shareWaBtn.href = getWhatsAppUrl(activeRequestObj.phone, message);
-
                 successShareModal.classList.remove('hidden');
 
-                // Recharger la liste
                 await loadRequests();
             } catch (err) {
                 alert(`Erreur lors de la validation : ${err.message}`);
@@ -560,27 +865,20 @@
             }
         });
 
-        // 7. Rejet d'une demande
         window.rejectRequest = async (requestId) => {
             const req = allRequests.find(r => r.id === requestId);
             if (!req) return;
-
-            if (!confirm(`Êtes-vous sûr de vouloir rejeter la demande de ${req.full_name} (${req.school_name}) ?`)) {
-                return;
-            }
+            if (!confirm(`Rejeter la demande de ${req.full_name} (${req.school_name}) ?`)) return;
 
             try {
-                const { error } = await supabase.rpc('reject_access_request', {
-                    p_request_id: requestId
-                });
+                const { error } = await supabase.rpc('reject_access_request', { p_request_id: requestId });
                 if (error) throw error;
                 await loadRequests();
             } catch (err) {
-                alert(`Erreur lors du rejet : ${err.message}`);
+                alert(`Erreur : ${err.message}`);
             }
         };
 
-        // 8. Boutons Modal Succès
         copyMsgBtn.addEventListener('click', () => {
             shareMessageText.select();
             navigator.clipboard.writeText(shareMessageText.value);
@@ -594,9 +892,9 @@
             successShareModal.classList.add('hidden');
         });
 
-        // Initial Load
+        // Chargement initial
         loadRequests();
+        loadTeachers();
     </script>
 </body>
 </html>
-

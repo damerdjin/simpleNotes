@@ -144,6 +144,7 @@ export async function register(userData) {
             .upsert({
                 id: user.id,
                 email: user.email,
+                full_name: userData.full_name || '',
                 school_id: schoolId,
                 city: userData.city,
                 wilaya: userData.wilaya
@@ -222,6 +223,23 @@ export async function checkAuth() {
                 return null;
             }
             throw new Error('Not authenticated');
+        }
+
+        // Vérifier si le compte est bloqué par l'administrateur
+        if (session.user) {
+            const { data: profile } = await supabase
+                .from('users')
+                .select('is_blocked')
+                .eq('id', session.user.id)
+                .maybeSingle();
+
+            if (profile && profile.is_blocked) {
+                await supabase.auth.signOut();
+                document.cookie = "auth_token=; path=/; max-age=0; SameSite=Lax; Secure";
+                alert("Votre compte a été suspendu par l'administrateur. Veuillez contacter l'établissement.");
+                window.location.href = '/login.html';
+                return null;
+            }
         }
         
         return session.user;
