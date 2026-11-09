@@ -2075,7 +2075,14 @@
                     }
 
                     // Hide splash screen after all data is loaded and rendered
-                    if (user.email === 'oudjenaz31@gmail.com') { document.querySelectorAll('#admin-drawer-link, #admin-collapsed-btn, #admin-mobile-btn').forEach(el => el.classList.remove('hidden')); }
+                    const isSuperAdmin = user && user.email === 'oudjenaz31@gmail.com';
+                    document.querySelectorAll('.admin-only-feature').forEach(el => {
+                        if (isSuperAdmin) {
+                            el.style.setProperty('display', 'flex', 'important');
+                        } else {
+                            el.remove();
+                        }
+                    });
                     if (window.hideSplashScreen) window.hideSplashScreen();
                 }
             } catch (err) {
@@ -2211,7 +2218,7 @@
                     </svg>
                     <span data-translate="configTitle">Configuration</span>
                 </button>
-                <a href="/admin.html" id="admin-drawer-link" class="drawer-item text-purple-700 font-bold hover:bg-purple-50 hidden">
+                <a href="/admin.html" id="admin-drawer-link" class="admin-only-feature drawer-item text-purple-700 font-bold hover:bg-purple-50" style="display: none !important;">
                     <svg class="w-4 h-4 shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                     <span>Administration</span>
                     <span class="ml-auto bg-purple-100 text-purple-700 text-[10px] font-bold px-1.5 py-0.5 rounded">Admin</span>
@@ -2237,7 +2244,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                     </svg>
                 </button>
-                <a href="/admin.html" id="admin-collapsed-btn" class="sidebar-drawer-collapsed-btn text-purple-600 hover:bg-purple-50 hidden" title="Administration">
+                <a href="/admin.html" id="admin-collapsed-btn" class="admin-only-feature sidebar-drawer-collapsed-btn text-purple-600 hover:bg-purple-50" style="display: none !important;" title="Administration">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                 </a>
                 <button onclick="handleLogout()" class="sidebar-drawer-collapsed-btn sidebar-drawer-collapsed-btn-danger" title="D\u00e9connexion">
@@ -2283,7 +2290,7 @@
                         <span data-translate="configTitle">Configuration</span>
                     </button>
                     <hr class="border-gray-50 my-1">
-                    <a href="/admin.html" id="admin-mobile-btn" class="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-purple-600 hover:bg-purple-50 transition-colors hidden">
+                    <a href="/admin.html" id="admin-mobile-btn" class="admin-only-feature w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-purple-600 hover:bg-purple-50 transition-colors" style="display: none !important;">
                         <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                         <span>Administration</span>
                     </a>
