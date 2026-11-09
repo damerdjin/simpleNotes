@@ -2,7 +2,10 @@
 -- MIGRATION : ESPACE ADMINISTRATEUR & GESTION DES TICKETS (oudjenaz31@gmail.com)
 -- ==============================================================================
 
--- 1. AUTORISER L'ADMINISTRATEUR À LIRE ET TRAITER LES TICKETS D'ACCÈS
+-- 1. COLONNE DE SUIVI DE LA PREMIÈRE CONNEXION DU PROFESSEUR
+ALTER TABLE public.access_requests ADD COLUMN IF NOT EXISTS first_login_at TIMESTAMPTZ;
+
+-- 2. AUTORISER L'ADMINISTRATEUR À LIRE ET TRAITER LES TICKETS D'ACCÈS
 DROP POLICY IF EXISTS "Admin can view requests" ON public.access_requests;
 CREATE POLICY "Admin can view requests" 
     ON public.access_requests 
@@ -15,12 +18,29 @@ CREATE POLICY "Admin can update requests"
     FOR UPDATE 
     USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
 
--- 2. AUTORISER L'ADMINISTRATEUR À GÉRER LES CODES D'ACCÈS
+-- 3. AUTORISER L'ADMINISTRATEUR À GÉRER LES CODES D'ACCÈS
 DROP POLICY IF EXISTS "Admin can manage access codes" ON public.school_access_codes;
 CREATE POLICY "Admin can manage access codes" 
     ON public.school_access_codes 
     FOR ALL 
     USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
+
+-- 4. TRIGGER AUTOMATIQUE : ENREGISTRER LA DATE ET HEURE DE PREMIÈRE CONNEXION
+CREATE OR REPLACE FUNCTION public.track_user_first_login()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE public.access_requests
+    SET first_login_at = COALESCE(first_login_at, now())
+    WHERE LOWER(TRIM(email)) = LOWER(TRIM(new.email))
+      AND first_login_at IS NULL;
+    RETURN new;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_auth_user_track_login ON auth.users;
+CREATE TRIGGER on_auth_user_track_login
+    AFTER INSERT OR UPDATE OF last_sign_in_at ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.track_user_first_login();
 
 
 -- ==============================================================================
