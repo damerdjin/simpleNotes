@@ -691,7 +691,9 @@ CREATE TABLE IF NOT EXISTS public.access_requests (
     full_name TEXT NOT NULL,
     email TEXT NOT NULL,
     phone TEXT,
+    school_id UUID REFERENCES public.schools(id) ON DELETE SET NULL,
     school_name TEXT NOT NULL,
+    commune_id INTEGER REFERENCES public.communes(id) ON DELETE SET NULL,
     wilaya TEXT NOT NULL,
     city TEXT NOT NULL,
     subject TEXT NOT NULL,
@@ -702,9 +704,13 @@ CREATE TABLE IF NOT EXISTS public.access_requests (
 );
 
 ALTER TABLE public.access_requests ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE public.access_requests ADD COLUMN IF NOT EXISTS school_id UUID REFERENCES public.schools(id) ON DELETE SET NULL;
+ALTER TABLE public.access_requests ADD COLUMN IF NOT EXISTS commune_id INTEGER REFERENCES public.communes(id) ON DELETE SET NULL;
 
 CREATE INDEX IF NOT EXISTS idx_access_requests_status 
     ON public.access_requests (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_access_requests_school_id 
+    ON public.access_requests (school_id);
 
 ALTER TABLE public.access_requests ENABLE ROW LEVEL SECURITY;
 
@@ -725,7 +731,11 @@ CREATE POLICY "Requests are private"
     FOR SELECT 
     USING (false);
 
--- RLS Wilayas & Communes (lecture publique pour l'inscription)
+-- RLS Écoles, Wilayas & Communes (lecture publique pour l'inscription & onboarding)
+ALTER TABLE IF EXISTS public.schools ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Schools are readable by everyone" ON public.schools;
+CREATE POLICY "Schools are readable by everyone" ON public.schools FOR SELECT USING (true);
+
 ALTER TABLE IF EXISTS public.wilayas ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Wilayas are viewable by everyone" ON public.wilayas;
 CREATE POLICY "Wilayas are viewable by everyone" ON public.wilayas FOR SELECT USING (true);

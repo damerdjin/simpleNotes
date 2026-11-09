@@ -56,7 +56,7 @@ export async function getSchoolClassesByCode(code) {
 }
 
 export async function submitAccessRequest(requestData) {
-    const { fullName, email, phone, schoolName, wilaya, city, subject, message } = requestData;
+    const { fullName, email, phone, schoolId, schoolName, wilaya, city, communeId, subject, message } = requestData;
     if (!fullName || !email || !phone || !schoolName) {
         throw new Error('Nom, email, numéro de téléphone et établissement sont obligatoires.');
     }
@@ -67,7 +67,9 @@ export async function submitAccessRequest(requestData) {
             full_name: fullName.trim(),
             email: email.trim(),
             phone: phone.trim(),
+            school_id: schoolId || null,
             school_name: schoolName.trim(),
+            commune_id: communeId || null,
             wilaya: wilaya || '',
             city: city || '',
             subject: subject || '',

@@ -1,6 +1,6 @@
 -- ==============================================================================
 -- MIGRATION : SYSTÈME DE CODES D'ACCÈS ÉTABLISSEMENT & DEMANDES D'ACCÈS (TICKETS)
--- MISE À JOUR : Ajout du téléphone obligatoire + RLS sur Wilayas & Communes
+-- MISE À JOUR : Téléphone obligatoire + Sélection d'établissement existant (school_id / commune_id)
 -- ==============================================================================
 
 -- 1. TABLE DES CODES D'ACCÈS PAR ÉTABLISSEMENT
@@ -36,7 +36,9 @@ CREATE TABLE IF NOT EXISTS public.access_requests (
     full_name TEXT NOT NULL,
     email TEXT NOT NULL,
     phone TEXT, -- Numéro de téléphone pour confirmation
+    school_id UUID REFERENCES public.schools(id) ON DELETE SET NULL, -- Si lycée déjà existant
     school_name TEXT NOT NULL,
+    commune_id INTEGER REFERENCES public.communes(id) ON DELETE SET NULL, -- ID de la commune
     wilaya TEXT NOT NULL,
     city TEXT NOT NULL,
     subject TEXT NOT NULL,
@@ -46,11 +48,15 @@ CREATE TABLE IF NOT EXISTS public.access_requests (
     processed_at TIMESTAMPTZ
 );
 
--- Si la table existait déjà sans la colonne phone :
+-- Si la table existait déjà, ajout des colonnes manquantes :
 ALTER TABLE public.access_requests ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE public.access_requests ADD COLUMN IF NOT EXISTS school_id UUID REFERENCES public.schools(id) ON DELETE SET NULL;
+ALTER TABLE public.access_requests ADD COLUMN IF NOT EXISTS commune_id INTEGER REFERENCES public.communes(id) ON DELETE SET NULL;
 
 CREATE INDEX IF NOT EXISTS idx_access_requests_status 
     ON public.access_requests (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_access_requests_school_id 
+    ON public.access_requests (school_id);
 
 -- Activation de RLS sur access_requests
 ALTER TABLE public.access_requests ENABLE ROW LEVEL SECURITY;
@@ -76,8 +82,15 @@ CREATE POLICY "Requests are private"
 
 
 -- ==============================================================================
--- 3. POLITIQUES RLS SUR LES WILAYAS ET COMMUNES (LECTURE PUBLIQUE)
+-- 3. POLITIQUES RLS SUR LES ÉCOLES, WILAYAS ET COMMUNES (LECTURE PUBLIQUE)
 -- ==============================================================================
+
+-- Lecture publique des écoles par commune pour éviter les doublons lors de l'onboarding
+ALTER TABLE IF EXISTS public.schools ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Schools are readable by everyone" ON public.schools;
+CREATE POLICY "Schools are readable by everyone" 
+    ON public.schools FOR SELECT 
+    USING (true);
 
 ALTER TABLE IF EXISTS public.wilayas ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Wilayas are viewable by everyone" ON public.wilayas;
