@@ -483,6 +483,8 @@
                     validatedSchool = {
                         schoolId: res.schoolId,
                         schoolName: res.schoolName,
+                        communeName: res.communeName || '',
+                        wilayaName: res.wilayaName || '',
                         code: code
                     };
 
@@ -619,6 +621,9 @@
                     password,
                     full_name: fullName,
                     school_id: validatedSchool.schoolId,
+                    wilaya: validatedSchool.wilayaName,
+                    city: validatedSchool.communeName,
+                    access_code: validatedSchool.code,
                     selectedClasses: Array.from(selectedClasses)
                 });
 

@@ -28,14 +28,19 @@ export async function verifySchoolAccessCode(code) {
     }
 
     if (!data || data.length === 0 || !data[0].is_valid) {
-        throw new Error("Code d'accès invalide ou désactivé. Veuillez vérifier ou demander un accès.");
+        const msg = (data && data.length > 0 && data[0].error_message)
+            ? data[0].error_message
+            : "Code d'accès invalide ou désactivé. Veuillez vérifier ou demander un accès.";
+        throw new Error(msg);
     }
 
     return {
         valid: true,
         schoolId: data[0].school_id,
         schoolName: data[0].school_name,
-        communeId: data[0].commune_id
+        communeId: data[0].commune_id,
+        communeName: data[0].commune_name || '',
+        wilayaName: data[0].wilaya_name || ''
     };
 }
 
@@ -115,10 +120,11 @@ export async function register(userData) {
             password: userData.password,
             options: {
                 data: {
-                    wilaya: userData.wilaya,
-                    city: userData.city,
+                    wilaya: userData.wilaya || '',
+                    city: userData.city || '',
                     school_id: schoolId,
                     full_name: userData.full_name || '',
+                    access_code: userData.access_code || '',
                     role: 'teacher'
                 }
             }

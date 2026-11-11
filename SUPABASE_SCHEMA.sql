@@ -20,18 +20,28 @@ ALTER TABLE public.users ALTER COLUMN password_hash DROP NOT NULL;
 CREATE OR REPLACE FUNCTION public.handle_new_user() 
 RETURNS TRIGGER AS $$
 BEGIN
-  INSERT INTO public.users (id, email, wilaya, city, school_id, created_at)
+  INSERT INTO public.users (id, email, full_name, wilaya, city, school_id, created_at)
   VALUES (
     new.id, 
     new.email, 
+    NULLIF(TRIM(new.raw_user_meta_data->>'full_name'), ''),
     NULLIF(TRIM(new.raw_user_meta_data->>'wilaya'), ''),
     NULLIF(TRIM(new.raw_user_meta_data->>'city'), ''),
     NULLIF((new.raw_user_meta_data->>'school_id')::uuid::text, '')::uuid,
     new.created_at
-  );
+  )
+  ON CONFLICT (id) DO NOTHING;
+
+  IF COALESCE(TRIM(new.raw_user_meta_data->>'access_code'), '') <> '' THEN
+      UPDATE public.school_access_codes
+      SET current_uses = COALESCE(current_uses, 0) + 1,
+          updated_at = now()
+      WHERE UPPER(TRIM(code)) = UPPER(TRIM(new.raw_user_meta_data->>'access_code'));
+  END IF;
+
   RETURN new;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
@@ -753,25 +763,73 @@ RETURNS TABLE (
     is_valid BOOLEAN,
     school_id UUID,
     school_name TEXT,
-    commune_id INTEGER
+    commune_id INTEGER,
+    commune_name TEXT,
+    wilaya_name TEXT,
+    error_message TEXT
 )
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+    v_rec RECORD;
 BEGIN
-    RETURN QUERY
     SELECT 
-        true AS is_valid,
-        s.id AS school_id,
-        s.name AS school_name,
-        s.commune_id
+        c.id AS code_id,
+        c.is_active,
+        c.max_uses,
+        COALESCE(c.current_uses, 0) AS current_uses,
+        c.expires_at,
+        s.id AS s_id,
+        s.name AS s_name,
+        s.commune_id AS s_commune_id,
+        COALESCE(cm.name_fr, '') AS cm_name,
+        COALESCE(w.name_fr, '') AS w_name,
+        COALESCE(s.is_blocked, false) AS s_blocked
+    INTO v_rec
     FROM public.school_access_codes c
     JOIN public.schools s ON s.id = c.school_id
+    LEFT JOIN public.communes cm ON cm.id = s.commune_id
+    LEFT JOIN public.wilayas w ON w.id = cm.wilaya_id
     WHERE UPPER(TRIM(c.code)) = UPPER(TRIM(p_code))
-      AND c.is_active = true
     LIMIT 1;
+
+    IF NOT FOUND THEN
+        RETURN QUERY SELECT false, NULL::UUID, NULL::TEXT, NULL::INTEGER, NULL::TEXT, NULL::TEXT, 'Code d''accès introuvable. Vérifiez la saisie ou demandez un accès.'::TEXT;
+        RETURN;
+    END IF;
+
+    IF v_rec.s_blocked THEN
+        RETURN QUERY SELECT false, NULL::UUID, NULL::TEXT, NULL::INTEGER, NULL::TEXT, NULL::TEXT, 'L''accès pour cet établissement est actuellement suspendu.'::TEXT;
+        RETURN;
+    END IF;
+
+    IF NOT v_rec.is_active THEN
+        RETURN QUERY SELECT false, NULL::UUID, NULL::TEXT, NULL::INTEGER, NULL::TEXT, NULL::TEXT, 'Ce code d''accès a été révoqué ou désactivé. Demandez le nouveau code à votre direction.'::TEXT;
+        RETURN;
+    END IF;
+
+    IF v_rec.expires_at IS NOT NULL AND v_rec.expires_at < now() THEN
+        RETURN QUERY SELECT false, NULL::UUID, NULL::TEXT, NULL::INTEGER, NULL::TEXT, NULL::TEXT, 'Ce code d''accès a expiré.'::TEXT;
+        RETURN;
+    END IF;
+
+    IF v_rec.max_uses IS NOT NULL AND v_rec.current_uses >= v_rec.max_uses THEN
+        RETURN QUERY SELECT false, NULL::UUID, NULL::TEXT, NULL::INTEGER, NULL::TEXT, NULL::TEXT, 'Ce code d''accès a atteint sa limite maximale d''utilisations.'::TEXT;
+        RETURN;
+    END IF;
+
+    RETURN QUERY SELECT 
+        true, 
+        v_rec.s_id, 
+        v_rec.s_name::TEXT, 
+        v_rec.s_commune_id::INTEGER, 
+        v_rec.cm_name::TEXT, 
+        v_rec.w_name::TEXT, 
+        NULL::TEXT;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 DROP FUNCTION IF EXISTS public.get_school_classes_by_code(TEXT);
 CREATE OR REPLACE FUNCTION public.get_school_classes_by_code(p_code TEXT)
@@ -783,12 +841,16 @@ SET search_path = public
 AS $$
 BEGIN
     RETURN QUERY
-    SELECT DISTINCT cl.name
+    SELECT DISTINCT cl.name::TEXT
     FROM public.classes cl
     JOIN public.school_access_codes c ON c.school_id = cl.school_id
+    JOIN public.schools s ON s.id = cl.school_id
     WHERE UPPER(TRIM(c.code)) = UPPER(TRIM(p_code))
       AND c.is_active = true
-    ORDER BY cl.name;
+      AND COALESCE(s.is_blocked, false) = false
+      AND (c.expires_at IS NULL OR c.expires_at > now())
+      AND (c.max_uses IS NULL OR COALESCE(c.current_uses, 0) < c.max_uses)
+    ORDER BY cl.name::TEXT;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -1052,6 +1114,10 @@ CREATE POLICY "Admin can manage schools"
     FOR ALL 
     USING (auth.jwt() ->> 'email' = 'oudjenaz31@gmail.com');
 
+ALTER TABLE public.school_access_codes ADD COLUMN IF NOT EXISTS max_uses INTEGER;
+ALTER TABLE public.school_access_codes ADD COLUMN IF NOT EXISTS current_uses INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.school_access_codes ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+
 DROP FUNCTION IF EXISTS public.admin_get_schools();
 CREATE OR REPLACE FUNCTION public.admin_get_schools()
 RETURNS TABLE (
@@ -1062,7 +1128,11 @@ RETURNS TABLE (
     wilaya_name TEXT,
     is_blocked BOOLEAN,
     block_reason TEXT,
+    active_code_id UUID,
     active_code TEXT,
+    code_max_uses INTEGER,
+    code_current_uses INTEGER,
+    code_expires_at TIMESTAMPTZ,
     teachers_count BIGINT,
     created_at TIMESTAMPTZ
 )
@@ -1085,14 +1155,18 @@ BEGIN
         COALESCE(w.name_fr, '')::TEXT AS wilaya_name,
         COALESCE(s.is_blocked, false)::BOOLEAN AS is_blocked,
         s.block_reason::TEXT AS block_reason,
+        sac.id::UUID AS active_code_id,
         COALESCE(sac.code, 'AUCUN')::TEXT AS active_code,
+        sac.max_uses::INTEGER AS code_max_uses,
+        COALESCE(sac.current_uses, 0)::INTEGER AS code_current_uses,
+        sac.expires_at::TIMESTAMPTZ AS code_expires_at,
         COALESCE(tc.cnt, 0)::BIGINT AS teachers_count,
         s.created_at::TIMESTAMPTZ AS created_at
     FROM public.schools s
     LEFT JOIN public.communes c ON c.id = s.commune_id
     LEFT JOIN public.wilayas w ON w.id = c.wilaya_id
     LEFT JOIN LATERAL (
-        SELECT sc.code 
+        SELECT sc.id, sc.code, sc.max_uses, sc.current_uses, sc.expires_at
         FROM public.school_access_codes sc 
         WHERE sc.school_id = s.id AND sc.is_active = true 
         ORDER BY sc.created_at DESC 
@@ -1130,6 +1204,190 @@ BEGIN
     WHERE id = p_school_id;
 
     RETURN true;
+END;
+$$;
+
+
+-- ==============================================================================
+-- 12. GESTION AVANCÉE DES CODES D'ACCÈS (CRÉATION MANUELLE, QUOTAS, EXPIRATION, RÉGÉNÉRATION)
+-- ==============================================================================
+
+DROP FUNCTION IF EXISTS public.admin_create_school_with_code(TEXT, INTEGER, TEXT, INTEGER, TIMESTAMPTZ);
+CREATE OR REPLACE FUNCTION public.admin_create_school_with_code(
+    p_name TEXT,
+    p_commune_id INTEGER,
+    p_custom_code TEXT DEFAULT NULL,
+    p_max_uses INTEGER DEFAULT NULL,
+    p_expires_at TIMESTAMPTZ DEFAULT NULL
+)
+RETURNS TABLE (
+    school_id UUID,
+    school_name TEXT,
+    code TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_school_id UUID;
+    v_clean_name TEXT;
+    v_code TEXT;
+    v_suffix TEXT;
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    v_clean_name := TRIM(p_name);
+    IF length(v_clean_name) < 2 THEN
+        RAISE EXCEPTION 'Le nom de l''établissement est trop court.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.schools s
+        WHERE s.commune_id = p_commune_id
+          AND LOWER(TRIM(s.name)) = LOWER(v_clean_name)
+    ) THEN
+        RAISE EXCEPTION 'Un établissement portant ce nom existe déjà dans cette commune.';
+    END IF;
+
+    INSERT INTO public.schools (name, commune_id, approved)
+    VALUES (v_clean_name, p_commune_id, true)
+    RETURNING id INTO v_school_id;
+
+    IF p_custom_code IS NOT NULL AND TRIM(p_custom_code) <> '' THEN
+        v_code := UPPER(TRIM(p_custom_code));
+    ELSE
+        v_code := UPPER(REGEXP_REPLACE(SUBSTRING(v_clean_name FROM 1 FOR 3), '[^a-zA-Z]', 'X', 'g'))
+                  || '-' || TO_CHAR(NOW(), 'YYYY') || '-PROF';
+        IF EXISTS (SELECT 1 FROM public.school_access_codes sc WHERE UPPER(TRIM(sc.code)) = v_code) THEN
+            v_suffix := UPPER(SUBSTRING(MD5(RANDOM()::TEXT) FROM 1 FOR 3));
+            v_code := UPPER(REGEXP_REPLACE(SUBSTRING(v_clean_name FROM 1 FOR 3), '[^a-zA-Z]', 'X', 'g'))
+                      || '-' || TO_CHAR(NOW(), 'YYYY') || '-' || v_suffix;
+        END IF;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM public.school_access_codes sc WHERE UPPER(TRIM(sc.code)) = v_code) THEN
+        RAISE EXCEPTION 'Le code "%" est déjà utilisé. Choisissez-en un autre.', v_code;
+    END IF;
+
+    INSERT INTO public.school_access_codes (school_id, code, max_uses, expires_at, is_active)
+    VALUES (v_school_id, v_code, p_max_uses, p_expires_at, true);
+
+    RETURN QUERY SELECT v_school_id::UUID, v_clean_name::TEXT, v_code::TEXT;
+END;
+$$;
+
+DROP FUNCTION IF EXISTS public.admin_get_school_codes(UUID);
+CREATE OR REPLACE FUNCTION public.admin_get_school_codes(p_school_id UUID)
+RETURNS TABLE (
+    code_id UUID,
+    code TEXT,
+    is_active BOOLEAN,
+    max_uses INTEGER,
+    current_uses INTEGER,
+    expires_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    RETURN QUERY
+    SELECT 
+        sc.id::UUID AS code_id,
+        sc.code::TEXT,
+        sc.is_active::BOOLEAN,
+        sc.max_uses::INTEGER,
+        COALESCE(sc.current_uses, 0)::INTEGER AS current_uses,
+        sc.expires_at::TIMESTAMPTZ,
+        sc.created_at::TIMESTAMPTZ
+    FROM public.school_access_codes sc
+    WHERE sc.school_id = p_school_id
+    ORDER BY sc.created_at DESC;
+END;
+$$;
+
+DROP FUNCTION IF EXISTS public.admin_update_access_code(UUID, INTEGER, TIMESTAMPTZ, BOOLEAN);
+CREATE OR REPLACE FUNCTION public.admin_update_access_code(
+    p_code_id UUID,
+    p_max_uses INTEGER DEFAULT NULL,
+    p_expires_at TIMESTAMPTZ DEFAULT NULL,
+    p_is_active BOOLEAN DEFAULT true
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    UPDATE public.school_access_codes
+    SET max_uses = p_max_uses,
+        expires_at = p_expires_at,
+        is_active = COALESCE(p_is_active, true),
+        updated_at = now()
+    WHERE id = p_code_id;
+
+    RETURN true;
+END;
+$$;
+
+DROP FUNCTION IF EXISTS public.admin_regenerate_school_code(UUID, TEXT, INTEGER, TIMESTAMPTZ);
+CREATE OR REPLACE FUNCTION public.admin_regenerate_school_code(
+    p_school_id UUID,
+    p_custom_code TEXT DEFAULT NULL,
+    p_max_uses INTEGER DEFAULT NULL,
+    p_expires_at TIMESTAMPTZ DEFAULT NULL
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_school_name TEXT;
+    v_code TEXT;
+    v_suffix TEXT;
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    SELECT s.name INTO v_school_name FROM public.schools s WHERE s.id = p_school_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Établissement introuvable.';
+    END IF;
+
+    IF p_custom_code IS NOT NULL AND TRIM(p_custom_code) <> '' THEN
+        v_code := UPPER(TRIM(p_custom_code));
+        IF EXISTS (SELECT 1 FROM public.school_access_codes sc WHERE UPPER(TRIM(sc.code)) = v_code) THEN
+            RAISE EXCEPTION 'Le code "%" existe déjà (actif ou archivé). Veuillez en saisir un autre.', v_code;
+        END IF;
+    ELSE
+        v_suffix := UPPER(SUBSTRING(MD5(RANDOM()::TEXT || NOW()::TEXT) FROM 1 FOR 4));
+        v_code := UPPER(REGEXP_REPLACE(SUBSTRING(v_school_name FROM 1 FOR 3), '[^a-zA-Z]', 'X', 'g'))
+                  || '-' || TO_CHAR(NOW(), 'YYYY') || '-' || v_suffix;
+    END IF;
+
+    UPDATE public.school_access_codes
+    SET is_active = false,
+        updated_at = now()
+    WHERE school_id = p_school_id AND is_active = true;
+
+    INSERT INTO public.school_access_codes (school_id, code, max_uses, expires_at, is_active)
+    VALUES (p_school_id, v_code, p_max_uses, p_expires_at, true);
+
+    RETURN v_code;
 END;
 $$;
 
