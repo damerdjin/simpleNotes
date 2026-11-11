@@ -259,7 +259,7 @@ END;
 $$;
 
 
--- C. Fonction pour supprimer définitivement un compte enseignant
+-- C. Fonction pour supprimer définitivement un compte enseignant (tout en préservant les élèves partagés de son école)
 DROP FUNCTION IF EXISTS public.admin_delete_user(UUID);
 CREATE OR REPLACE FUNCTION public.admin_delete_user(p_user_id UUID)
 RETURNS BOOLEAN
@@ -267,6 +267,9 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+    v_school_id UUID;
+    v_fallback_user_id UUID;
 BEGIN
     IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
         RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
@@ -275,6 +278,34 @@ BEGIN
     -- Protection : l'administrateur ne peut pas se supprimer lui-même
     IF EXISTS (SELECT 1 FROM auth.users WHERE id = p_user_id AND email = 'oudjenaz31@gmail.com') THEN
         RAISE EXCEPTION 'Action impossible : vous ne pouvez pas supprimer le compte administrateur.';
+    END IF;
+
+    -- Réassigner les élèves partagés de son établissement à un autre collègue pour éviter ON DELETE CASCADE
+    SELECT school_id INTO v_school_id FROM public.users WHERE id = p_user_id;
+
+    IF v_school_id IS NOT NULL THEN
+        SELECT u.id INTO v_fallback_user_id
+        FROM public.users u
+        WHERE u.school_id = v_school_id
+          AND u.id <> p_user_id
+        ORDER BY (u.email = 'oudjenaz31@gmail.com') DESC, u.created_at ASC
+        LIMIT 1;
+    END IF;
+
+    IF v_fallback_user_id IS NULL THEN
+        SELECT g.user_id INTO v_fallback_user_id
+        FROM public.grades g
+        JOIN public.students s ON s.id = g.student_id
+        WHERE s.user_id = p_user_id
+          AND g.user_id <> p_user_id
+        LIMIT 1;
+    END IF;
+
+    IF v_fallback_user_id IS NOT NULL THEN
+        UPDATE public.students
+        SET user_id = v_fallback_user_id,
+            updated_at = now()
+        WHERE user_id = p_user_id;
     END IF;
 
     -- Suppression en cascade : de auth.users et public.users

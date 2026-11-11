@@ -60,7 +60,7 @@ Permet de superviser, modérer et dépanner les professeurs inscrits.
   3. **`Bloquer` / `Débloquer`** (RPC `admin_toggle_user_block`) :
      - Suspend ou rétablit l'accès d'un professeur (`public.users.is_blocked`). Indisponible sur le compte administrateur principal.
   4. **`Supprimer`** (RPC `admin_delete_user`) :
-     - Supprime définitivement le compte dans `auth.users` et `public.users`. Indisponible sur le compte administrateur principal.
+     - Réassigne d'abord ses éventuels élèves partagés (`public.students`) à un autre enseignant du même établissement (ou à un collègue ayant des notes sur ces élèves) pour éviter toute suppression en cascade chez les autres professeurs, puis supprime définitivement le compte dans `auth.users` et `public.users`. Indisponible sur le compte administrateur principal.
 
 ---
 
