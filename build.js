@@ -87,46 +87,30 @@ async function build() {
     await fs.copy(srcDir, path.join(distDir, 'src'));
   }
 
-  // Copy login.html
-  const srcLogin = path.join(root, 'login.html');
-  if (await fs.pathExists(srcLogin)) {
-    const html = await fs.readFile(srcLogin, 'utf8');
-    const minified = await minify(html, {
-        collapseWhitespace: true,
-        removeComments: true,
-        minifyCSS: true,
-        minifyJS: true
-    });
-    await fs.writeFile(path.join(distDir, 'login.html'), minified, 'utf8');
-  }
+      // Copy and minify secondary HTML pages
+      const extraPages = [
+        'login.html',
+        'register.html',
+        'student-dashboard.html',
+        'reset-password.html',
+        'admin.html'
+      ];
 
-  // Copy register.html
-  const srcRegister = path.join(root, 'register.html');
-  if (await fs.pathExists(srcRegister)) {
-     const html = await fs.readFile(srcRegister, 'utf8');
-     const minified = await minify(html, {
-         collapseWhitespace: true,
-         removeComments: true,
-         minifyCSS: true,
-         minifyJS: true
-     });
-    await fs.writeFile(path.join(distDir, 'register.html'), minified, 'utf8');
+      for(const page of extraPages) {
+        const srcPage = path.join(root, page);
+        if (await fs.pathExists(srcPage)) {
+          const html = await fs.readFile(srcPage, 'utf8');
+          const minified = await minify(html, {
+            collapseWhitespace: true,
+            removeComments: true,
+            minifyCSS: true,
+            minifyJS: true
+        });
+    await fs.writeFile(path.join(distDir, page), minified, 'utf8');
   }
+}
 
-  // Copy student-dashboard.html
-  const srcStudentDashboard = path.join(root, 'student-dashboard.html');
-  if (await fs.pathExists(srcStudentDashboard)) {
-     const html = await fs.readFile(srcStudentDashboard, 'utf8');
-     const minified = await minify(html, {
-         collapseWhitespace: true,
-         removeComments: true,
-         minifyCSS: true,
-         minifyJS: true
-     });
-    await fs.writeFile(path.join(distDir, 'student-dashboard.html'), minified, 'utf8');
-  }
-
-  console.log('Build complete. Output in ./dist');
+console.log('Build complete. Output in ./dist');
 }
 
 build().catch(err => {
