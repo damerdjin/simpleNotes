@@ -565,6 +565,79 @@
         </div>
     </div>
 
+    <!-- Modal : Support & Dépannage Professeur (Nom / Mutation Établissement) -->
+    <div id="edit-teacher-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full border border-slate-200 overflow-hidden my-8">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-user-gear"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Support & Dépannage Professeur</h3>
+                            <p class="text-xs text-slate-500" id="et-email"></p>
+                        </div>
+                    </div>
+                    <button type="button" id="et-close-btn" class="text-slate-400 hover:text-slate-600 p-1">
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+
+                <form id="edit-teacher-form" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1" for="et-full-name">Nom complet de l'enseignant *</label>
+                        <input type="text" id="et-full-name" required placeholder="Nom et prénom"
+                            class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">Établissement actuel</span>
+                        <div class="font-bold text-slate-800" id="et-current-school"></div>
+                    </div>
+
+                    <div class="pt-1 border-t border-slate-100">
+                        <label class="block text-xs font-bold text-slate-700 mb-2">
+                            Changer d'établissement <span class="font-normal text-slate-400">(Mutation ou correction d'erreur)</span>
+                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2">
+                            <div>
+                                <select id="et-wilaya-filter" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="">Toutes wilayas</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <select id="et-school-select" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="">-- Conserver l'établissement actuel --</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <label id="et-clear-classes-wrap" class="hidden flex items-start gap-2.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 px-3 py-2.5 rounded-lg w-full mt-1">
+                            <input type="checkbox" id="et-clear-classes" checked disabled class="mt-0.5 rounded border-amber-300 text-amber-600 opacity-80 cursor-not-allowed">
+                            <span>
+                                <strong class="block">Mutation automatique activée :</strong>
+                                Ses anciennes classes et données actives de l'année en cours seront automatiquement réinitialisées pour son nouvel établissement (ses années précédentes restent archivées).
+                            </span>
+                        </label>
+                    </div>
+
+                    <div id="et-error" class="hidden p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg"></div>
+
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" id="et-cancel-btn" class="w-1/2 py-2.5 rounded-lg border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors">
+                            Annuler
+                        </button>
+                        <button type="submit" id="et-submit-btn" class="w-1/2 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Enregistrer</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal : Validation de la demande -->
     <div id="approve-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
         <div class="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 overflow-hidden">
@@ -811,6 +884,22 @@
         let activeManageSchoolId = null;
         let activeManageCodeId = null;
         let wilayasLoadedForModal = false;
+        let activeEditTeacherId = null;
+
+        // Références modale support enseignant (#edit-teacher-modal)
+        const editTeacherModal = document.getElementById('edit-teacher-modal');
+        const etEmail = document.getElementById('et-email');
+        const etCloseBtn = document.getElementById('et-close-btn');
+        const etCancelBtn = document.getElementById('et-cancel-btn');
+        const editTeacherForm = document.getElementById('edit-teacher-form');
+        const etFullName = document.getElementById('et-full-name');
+        const etCurrentSchool = document.getElementById('et-current-school');
+        const etWilayaFilter = document.getElementById('et-wilaya-filter');
+        const etSchoolSelect = document.getElementById('et-school-select');
+        const etClearClassesWrap = document.getElementById('et-clear-classes-wrap');
+        const etClearClasses = document.getElementById('et-clear-classes');
+        const etError = document.getElementById('et-error');
+        const etSubmitBtn = document.getElementById('et-submit-btn');
 
         // Helpers formatage
         function formatDate(dateStr) {
@@ -1092,9 +1181,15 @@
                                 </div>
                             </div>
 
-                            <!-- Actions Bloquer / Supprimer (Interdit sur l'admin) -->
-                            ${!isAdmin ? `
-                                <div class="flex items-center gap-2">
+                            <!-- Actions Support & Modération -->
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button onclick="window.openEditTeacherModal('${t.user_id}')" class="px-3 py-1.5 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-bold transition-colors" title="Modifier le nom ou muter d'établissement">
+                                    <i class="fa-solid fa-user-pen mr-1"></i>Éditer / Mutation
+                                </button>
+                                <button id="btn-reset-pwd-${t.user_id}" onclick="window.sendTeacherPasswordReset('${t.user_id}')" class="px-3 py-1.5 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-bold transition-colors" title="Envoyer un e-mail de réinitialisation de mot de passe">
+                                    <i class="fa-solid fa-key mr-1"></i>Reset MDP
+                                </button>
+                                ${!isAdmin ? `
                                     ${isBlocked ? `
                                         <button onclick="window.toggleUserBlock('${t.user_id}', false)" class="px-3 py-1.5 rounded-lg border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors">
                                             <i class="fa-solid fa-unlock mr-1"></i>Débloquer
@@ -1107,8 +1202,8 @@
                                     <button onclick="window.deleteTeacher('${t.user_id}', '${(t.full_name || t.email).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
                                         <i class="fa-solid fa-trash-can mr-1"></i>Supprimer
                                     </button>
-                                </div>
-                            ` : '<span class="text-xs text-slate-400 italic">Compte principal protégé</span>'}
+                                ` : '<span class="text-xs text-slate-400 italic ml-1">Compte principal protégé</span>'}
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
@@ -1146,6 +1241,188 @@
             select.addEventListener('change', renderTeachers);
         });
         searchTeachersInput.addEventListener('input', renderTeachers);
+
+        // ==========================================
+        // OUTILS DE SUPPORT PROFESSEUR (DÉPANNAGE)
+        // ==========================================
+        function populateEditTeacherSchools(selectedWilaya, selectedSchoolId = '') {
+            etSchoolSelect.innerHTML = '';
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.textContent = '-- Aucun / Conserver actuel --';
+            etSchoolSelect.appendChild(emptyOpt);
+
+            const filtered = allSchools
+                .filter(s => !selectedWilaya || s.wilaya_name === selectedWilaya)
+                .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr'));
+
+            filtered.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.school_id;
+                opt.textContent = `${s.name} (${s.commune_name || 'N/A'} - ${s.wilaya_name || 'N/A'})`;
+                etSchoolSelect.appendChild(opt);
+            });
+
+            if (selectedSchoolId && filtered.some(s => s.school_id === selectedSchoolId)) {
+                etSchoolSelect.value = selectedSchoolId;
+            } else {
+                etSchoolSelect.value = '';
+            }
+            updateClearClassesVisibility();
+        }
+
+        function updateClearClassesVisibility() {
+            const teacher = allTeachers.find(t => t.user_id === activeEditTeacherId);
+            const currentSchoolId = teacher?.school_id || '';
+            const chosenSchoolId = etSchoolSelect.value || '';
+            const isChangingSchool = Boolean(currentSchoolId && chosenSchoolId && chosenSchoolId !== currentSchoolId);
+
+            if (isChangingSchool) {
+                etClearClasses.checked = true;
+                etClearClassesWrap.classList.remove('hidden');
+            } else {
+                etClearClassesWrap.classList.add('hidden');
+                etClearClasses.checked = false;
+            }
+        }
+
+        function closeEditTeacherModal() {
+            editTeacherModal.classList.add('hidden');
+            activeEditTeacherId = null;
+            etError.classList.add('hidden');
+        }
+
+        etCloseBtn.addEventListener('click', closeEditTeacherModal);
+        etCancelBtn.addEventListener('click', closeEditTeacherModal);
+        etWilayaFilter.addEventListener('change', () => {
+            const teacher = allTeachers.find(t => t.user_id === activeEditTeacherId);
+            populateEditTeacherSchools(etWilayaFilter.value, teacher?.school_id || '');
+        });
+        etSchoolSelect.addEventListener('change', updateClearClassesVisibility);
+
+        window.openEditTeacherModal = async (userId) => {
+            const teacher = allTeachers.find(t => t.user_id === userId);
+            if (!teacher) return;
+
+            if (allSchools.length === 0) {
+                await loadSchools();
+            }
+
+            activeEditTeacherId = userId;
+            etEmail.textContent = teacher.email || '';
+            etFullName.value = teacher.full_name || '';
+            etCurrentSchool.textContent = teacher.school_name
+                ? `${teacher.school_name} (${teacher.city || 'N/A'} - ${teacher.wilaya || 'N/A'})`
+                : 'Non rattaché à un établissement';
+            etError.classList.add('hidden');
+            etClearClasses.checked = false;
+
+            const wilayas = [...new Set(allSchools.map(s => s.wilaya_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+            etWilayaFilter.innerHTML = '';
+            const allOpt = document.createElement('option');
+            allOpt.value = '';
+            allOpt.textContent = 'Toutes les wilayas';
+            etWilayaFilter.appendChild(allOpt);
+            wilayas.forEach(w => {
+                const opt = document.createElement('option');
+                opt.value = w;
+                opt.textContent = w;
+                etWilayaFilter.appendChild(opt);
+            });
+
+            if (teacher.wilaya && wilayas.includes(teacher.wilaya)) {
+                etWilayaFilter.value = teacher.wilaya;
+            } else {
+                etWilayaFilter.value = '';
+            }
+
+            populateEditTeacherSchools(etWilayaFilter.value, teacher.school_id || '');
+            editTeacherModal.classList.remove('hidden');
+        };
+
+        editTeacherForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!activeEditTeacherId) return;
+
+            const teacher = allTeachers.find(t => t.user_id === activeEditTeacherId);
+            if (!teacher) return;
+
+            const fullName = etFullName.value.trim();
+            if (!fullName) {
+                etError.textContent = 'Le nom complet est obligatoire.';
+                etError.classList.remove('hidden');
+                return;
+            }
+
+            const chosenSchoolId = etSchoolSelect.value || teacher.school_id || null;
+            const newSchool = chosenSchoolId ? allSchools.find(s => s.school_id === chosenSchoolId) : null;
+            const isChangingSchool = Boolean(teacher.school_id && etSchoolSelect.value && etSchoolSelect.value !== teacher.school_id);
+            const clearClasses = isChangingSchool;
+
+            etError.classList.add('hidden');
+            etSubmitBtn.disabled = true;
+            const originalHtml = etSubmitBtn.innerHTML;
+            etSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Enregistrement...';
+
+            try {
+                const { error } = await supabase.rpc('admin_update_teacher_support', {
+                    p_user_id: activeEditTeacherId,
+                    p_full_name: fullName,
+                    p_new_school_id: chosenSchoolId,
+                    p_wilaya: newSchool ? newSchool.wilaya_name : (teacher.wilaya || null),
+                    p_city: newSchool ? newSchool.commune_name : (teacher.city || null),
+                    p_clear_classes: clearClasses
+                });
+                if (error) throw error;
+
+                closeEditTeacherModal();
+                await Promise.all([loadTeachers(), loadSchools()]);
+                alert(
+                    isChangingSchool
+                        ? '✅ Enseignant muté avec succès.\nSes anciennes classes et données de l\'année en cours ont été réinitialisées. Demandez-lui de se déconnecter puis se reconnecter.'
+                        : '✅ Fiche enseignant mise à jour avec succès.'
+                );
+            } catch (err) {
+                console.error(err);
+                etError.textContent = err.message || 'Erreur lors de la mise à jour de l\'enseignant.';
+                etError.classList.remove('hidden');
+            } finally {
+                etSubmitBtn.disabled = false;
+                etSubmitBtn.innerHTML = originalHtml;
+            }
+        });
+
+        window.sendTeacherPasswordReset = async (userId) => {
+            const teacher = allTeachers.find(t => t.user_id === userId);
+            if (!teacher || !teacher.email) return;
+
+            if (!confirm(`Envoyer un e-mail de réinitialisation de mot de passe à :\n${teacher.full_name || 'Enseignant'} (${teacher.email}) ?`)) {
+                return;
+            }
+
+            const btn = document.getElementById(`btn-reset-pwd-${userId}`);
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Envoi...';
+            }
+
+            try {
+                const { error } = await supabase.auth.resetPasswordForEmail(teacher.email, {
+                    redirectTo: `${window.location.origin}/reset-password.html`
+                });
+                if (error) throw error;
+                alert(`✅ E-mail de réinitialisation envoyé à ${teacher.email}.`);
+            } catch (err) {
+                console.error(err);
+                alert(`❌ Impossible d'envoyer l'e-mail : ${err.message || 'Erreur inconnue'}`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            }
+        };
 
         // Actions Bloquer / Débloquer
         window.toggleUserBlock = async (userId, shouldBlock) => {

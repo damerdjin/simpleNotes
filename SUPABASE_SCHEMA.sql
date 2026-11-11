@@ -1392,3 +1392,98 @@ END;
 $$;
 
 
+-- ==============================================================================
+-- 13. OUTILS DE SUPPORT PROFESSEUR (MODIFICATION NOM, MUTATION D'ÉTABLISSEMENT)
+-- ==============================================================================
+
+DROP FUNCTION IF EXISTS public.admin_update_teacher_support(UUID, TEXT, UUID, TEXT, TEXT, BOOLEAN);
+CREATE OR REPLACE FUNCTION public.admin_update_teacher_support(
+    p_user_id UUID,
+    p_full_name TEXT DEFAULT NULL,
+    p_new_school_id UUID DEFAULT NULL,
+    p_wilaya TEXT DEFAULT NULL,
+    p_city TEXT DEFAULT NULL,
+    p_clear_classes BOOLEAN DEFAULT true
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_old_school_id UUID;
+    v_final_school_id UUID;
+    v_final_name TEXT;
+    v_final_wilaya TEXT;
+    v_final_city TEXT;
+    v_target_year TEXT;
+BEGIN
+    IF COALESCE(auth.jwt() ->> 'email', '') <> 'oudjenaz31@gmail.com' THEN
+        RAISE EXCEPTION 'Accès refusé. Privilèges administrateur requis.';
+    END IF;
+
+    SELECT school_id, full_name, wilaya, city
+    INTO v_old_school_id, v_final_name, v_final_wilaya, v_final_city
+    FROM public.users
+    WHERE id = p_user_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Enseignant introuvable.';
+    END IF;
+
+    v_final_name := COALESCE(NULLIF(TRIM(p_full_name), ''), v_final_name);
+    v_final_school_id := COALESCE(p_new_school_id, v_old_school_id);
+    v_final_wilaya := COALESCE(NULLIF(TRIM(p_wilaya), ''), v_final_wilaya);
+    v_final_city := COALESCE(NULLIF(TRIM(p_city), ''), v_final_city);
+
+    UPDATE public.users
+    SET full_name = v_final_name,
+        school_id = v_final_school_id,
+        wilaya = v_final_wilaya,
+        city = v_final_city
+    WHERE id = p_user_id;
+
+    UPDATE auth.users
+    SET raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object(
+        'full_name', COALESCE(v_final_name, ''),
+        'school_id', COALESCE(v_final_school_id::TEXT, ''),
+        'wilaya', COALESCE(v_final_wilaya, ''),
+        'city', COALESCE(v_final_city, '')
+    )
+    WHERE id = p_user_id;
+
+    IF COALESCE(p_clear_classes, true)
+       AND v_old_school_id IS NOT NULL
+       AND p_new_school_id IS NOT NULL
+       AND p_new_school_id IS DISTINCT FROM v_old_school_id THEN
+
+        DELETE FROM public.teacher_classes WHERE user_id = p_user_id;
+
+        -- Année active/entrante (juillet+ => YYYY/YYYY+1, jan-juin => YYYY-1/YYYY) pour préserver les archives antérieures
+        v_target_year := CASE
+            WHEN EXTRACT(MONTH FROM CURRENT_DATE) >= 7
+                THEN TO_CHAR(CURRENT_DATE, 'YYYY') || '/' || (EXTRACT(YEAR FROM CURRENT_DATE)::INT + 1)::TEXT
+            ELSE (EXTRACT(YEAR FROM CURRENT_DATE)::INT - 1)::TEXT || '/' || TO_CHAR(CURRENT_DATE, 'YYYY')
+        END;
+
+        INSERT INTO public.corrections_data (user_id, academic_year, data, updated_at)
+        VALUES (p_user_id, v_target_year, '{"students": [], "assignments": [], "grades": {}}'::jsonb, now())
+        ON CONFLICT (user_id, academic_year) DO UPDATE
+        SET data = '{"students": [], "assignments": [], "grades": {}}'::jsonb,
+            updated_at = now();
+
+        DELETE FROM public.assignments
+        WHERE user_id = p_user_id
+          AND academic_year = v_target_year;
+
+        IF to_regclass('public.grades_history') IS NOT NULL THEN
+            EXECUTE 'DELETE FROM public.grades_history WHERE user_id = $1 AND academic_year = $2'
+            USING p_user_id, v_target_year;
+        END IF;
+    END IF;
+
+    RETURN true;
+END;
+$$;
+
+
