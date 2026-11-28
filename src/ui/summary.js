@@ -1867,6 +1867,115 @@ import * as gradesSvc from '../services/grades.service.js';
         if (window.translatePage) window.translatePage();
     };
 
+    function ensureSummaryProtectModal() {
+        let modal = document.getElementById('summary-grade-protect-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'summary-grade-protect-modal';
+            modal.className = 'fixed inset-0 z-[120] hidden';
+            modal.innerHTML = `
+                <div class="modal-container absolute inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div class="modal-content bg-white rounded-3xl shadow-2xl overflow-hidden max-w-md w-full"></div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        return modal;
+    }
+
+    function showSummaryGradeProtectDialog({ studentName, assignmentName, newValueStr, isClearing }) {
+        return new Promise((resolve) => {
+            const modal = ensureSummaryProtectModal();
+            const content = modal.querySelector('.modal-content');
+            const t = getTranslations()[getLang()] || {};
+
+            const finish = (choice) => {
+                document.removeEventListener('keydown', onKeyDown);
+                modal.removeEventListener('click', onBackdropClick);
+                modal.classList.add('hidden');
+                document.body.style.overflow = '';
+                resolve(choice);
+            };
+
+            const onKeyDown = (e) => {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    finish('cancel');
+                }
+            };
+
+            const onBackdropClick = (e) => {
+                if (e.target === modal.querySelector('.modal-container')) {
+                    finish('cancel');
+                }
+            };
+
+            if (isClearing) {
+                content.innerHTML = `
+                    <div class="p-6 sm:p-8">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-black text-slate-800 text-base sm:text-lg">${t.confirmClearDetailedTitle || 'Supprimer la note de cet élève ?'}</h3>
+                                <p class="text-xs text-slate-500 font-bold truncate">${studentName} — ${assignmentName}</p>
+                            </div>
+                        </div>
+                        <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+                            ${t.confirmClearDetailedDesc || 'Cet élève possède des notes détaillées par exercice (saisies dans la page Notes). Voulez-vous effacer uniquement le total ou tout effacer ?'}
+                        </p>
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                            <button type="button" data-choice="cancel" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all text-xs sm:text-sm">
+                                ${t.cancel || 'Annuler'}
+                            </button>
+                            <button type="button" data-choice="clear-global-only" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 transition-all text-xs sm:text-sm">
+                                ${t.clearTotalOnly || 'Effacer le total seul'}
+                            </button>
+                            <button type="button" data-choice="clear-all" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 transition-all text-xs sm:text-sm shadow-md shadow-red-600/20">
+                                ${t.clearAllGrades || 'Tout effacer'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                content.innerHTML = `
+                    <div class="p-6 sm:p-8">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-black text-slate-800 text-base sm:text-lg">${t.confirmReplaceDetailedTitle || 'Des notes détaillées existent'}</h3>
+                                <p class="text-xs text-slate-500 font-bold truncate">${studentName} — ${assignmentName}</p>
+                            </div>
+                        </div>
+                        <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+                            ${t.confirmReplaceDetailedDesc || `Cet élève possède des notes par exercice. Remplacer le total par <strong>${newValueStr}</strong> supprimera définitivement ces notes détaillées.`}
+                        </p>
+                        <div class="flex items-center gap-3">
+                            <button type="button" data-choice="cancel" class="flex-1 py-3 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all text-sm">
+                                ${t.cancel || 'Annuler'}
+                            </button>
+                            <button type="button" data-choice="replace" class="flex-1 py-3 rounded-2xl font-bold text-white bg-amber-600 hover:bg-amber-700 transition-all text-sm shadow-lg shadow-amber-600/20">
+                                ${t.replaceAnyway || 'Remplacer quand même'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            content.querySelectorAll('button[data-choice]').forEach(btn => {
+                btn.addEventListener('click', () => finish(btn.dataset.choice));
+            });
+
+            document.addEventListener('keydown', onKeyDown);
+            modal.addEventListener('click', onBackdropClick);
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        });
+    }
+
     window.setGlobalAssignmentGrade = async function(studentId, assignmentId, value, originalText) {
         const newValueStr = value.toString().replace(',', '.').trim();
         const originalValueStr = originalText ? originalText.toString().replace(',', '.').trim() : "";
@@ -1884,8 +1993,6 @@ import * as gradesSvc from '../services/grades.service.js';
          const data = getData();
          if (!data.grades[studentId]) data.grades[studentId] = {};
          
-         // When setting a total grade directly, we clear all exercise details
-         // and set the global grade for this assignment.
          const assignment = (data.assignments || []).find(a => a.id === assignmentId);
          if (assignment && window.isTrimesterBlocked(assignment.trimester, assignment.academicYear)) {
              alert(window.translations[window.currentLanguage].trimesterLockedAlert || "Ce trimestre est verrouillé.");
@@ -1893,9 +2000,40 @@ import * as gradesSvc from '../services/grades.service.js';
              return;
          }
          const exercises = assignment ? (assignment.exercises || []) : [];
+         const existingGrades = data.grades[studentId][assignmentId] || {};
+         const hasExerciseGrades = exercises.some(ex => gradesSvc.hasAnyGradeForExercise(existingGrades, ex));
+
+         if (hasExerciseGrades) {
+             const student = (data.students || []).find(s => s.id === studentId);
+             const studentName = student ? (student.name || `${student.lastName || ''} ${student.firstName || ''}`.trim()) : '';
+             const choice = await showSummaryGradeProtectDialog({
+                 studentName,
+                 assignmentName: assignment ? assignment.name : '',
+                 newValueStr,
+                 isClearing: newValueStr === ''
+             });
+
+             if (choice === 'cancel') {
+                 await window.renderSummary();
+                 return;
+             }
+
+             if (window.historyService && data.grades[studentId][assignmentId]) {
+                 window.historyService.pushState(studentId, assignmentId, data.grades[studentId][assignmentId]);
+             }
+
+             if (choice === 'clear-global-only') {
+                 delete data.grades[studentId][assignmentId].global;
+                 window.saveData();
+                 await window.renderSummary();
+                 return;
+             }
+         } else if (window.historyService && data.grades[studentId][assignmentId]) {
+             window.historyService.pushState(studentId, assignmentId, data.grades[studentId][assignmentId]);
+         }
          
          const newGrade = {
-             global: value === '' ? '' : (parseFloat(newValueStr) || 0)
+             global: newValueStr === '' ? '' : (parseFloat(newValueStr) || 0)
          };
          
          // Completely remove exercise keys to ensure hasAnyGradeForExercise returns false

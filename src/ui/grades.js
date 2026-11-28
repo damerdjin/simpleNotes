@@ -354,6 +354,38 @@
             </div>
         </div>`;
 
+        // Check if student has ONLY a global grade (entered from Summary) and no exercise details
+        const studentGradesObj = data.grades[studentId][assignmentId] || {};
+        const hasAnyExGrade = (assignment.exercises || []).some(ex => svc.hasAnyGradeForExercise(studentGradesObj, ex));
+        const hasGlobalOnlyGrade = !hasAnyExGrade && studentGradesObj.global !== undefined && studentGradesObj.global !== '';
+        const isLocked = window.isTrimesterBlocked(assignment.trimester, assignment.academicYear);
+
+        if (hasGlobalOnlyGrade) {
+            html += `
+            <div class="mb-4 sm:mb-6 rounded-2xl border-2 border-amber-200 bg-amber-50/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div class="flex items-start sm:items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-sm sm:text-base font-black text-amber-900">
+                            ${t.globalGrade || 'Note globale'} : <span dir="ltr">${studentGradesObj.global} / ${maxAssignmentPoints}</span>
+                        </div>
+                        <p class="text-xs text-amber-700 font-medium">
+                            ${t.globalGradeFromSummaryHint || 'Saisie depuis le Récapitulatif — aucun détail par exercice.'}
+                        </p>
+                    </div>
+                </div>
+                ${!isLocked ? `
+                    <button type="button" onclick="window.clearGlobalAssignmentGradeFromNotes('${studentId}', '${assignmentId}')"
+                        class="shrink-0 px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-amber-800 hover:bg-red-50 hover:border-red-300 hover:text-red-700 font-bold text-xs transition-all shadow-sm flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        ${t.clearGlobalGrade || 'Effacer cette note globale'}
+                    </button>
+                ` : ''}
+            </div>`;
+        }
+
         // Check if the assignment is "simple" (1 exercise, and either 1 question without subquestions OR 0 questions/global note)
         const isSimpleAssignment = assignment.exercises.length === 1 && (() => {
             const ex = assignment.exercises[0];
@@ -384,7 +416,8 @@
                 
                 const detailVal = data.grades[studentId][assignmentId][ex.id]?.[partKey]?.[qId]?.['direct'];
                 const globalVal = data.grades[studentId][assignmentId][ex.id]?.['final']?.['final']?.['final'];
-                val = (detailVal !== undefined && detailVal !== '') ? detailVal : (globalVal !== undefined && globalVal !== '' ? globalVal : '');
+                const assignmentGlobalVal = data.grades[studentId][assignmentId]?.global;
+                val = (detailVal !== undefined && detailVal !== '') ? detailVal : (globalVal !== undefined && globalVal !== '' ? globalVal : (assignmentGlobalVal !== undefined && assignmentGlobalVal !== '' ? assignmentGlobalVal : ''));
                 
                 maxPts = q.maxPoints;
                 displayName = ex.name || (t.exercise + ' 1');
@@ -396,7 +429,8 @@
                 
                 const directVal = data.grades[studentId][assignmentId][ex.id]?.[partKey]?.[qId]?.['direct'];
                 const globalVal = data.grades[studentId][assignmentId][ex.id]?.['final']?.['final']?.['final'];
-                val = (directVal !== undefined && directVal !== '') ? directVal : (globalVal !== undefined && globalVal !== '' ? globalVal : '');
+                const assignmentGlobalVal = data.grades[studentId][assignmentId]?.global;
+                val = (directVal !== undefined && directVal !== '') ? directVal : (globalVal !== undefined && globalVal !== '' ? globalVal : (assignmentGlobalVal !== undefined && assignmentGlobalVal !== '' ? assignmentGlobalVal : ''));
                 
                 maxPts = ex.maxPoints;
                 displayName = ex.name || (t.exercise + ' 1');
@@ -528,7 +562,7 @@
                                 <div class="flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto border-t border-slate-200 sm:border-0 pt-3 sm:pt-0 mt-1 sm:mt-0 flex-1 min-w-0 ${modeCur === 'detail' ? 'opacity-40 grayscale pointer-events-none' : ''}">
                                     <span class="text-[11px] font-bold text-slate-500 uppercase tracking-tight truncate mr-2 sm:mr-0 flex-1 min-w-0">${t.globalGrade || 'Note globale'} :</span>
                                     <div class="shrink-0">
-                                        <input type="number" id="grade-global-${ex.id}" name="grade-global-${ex.id}" min="0" max="${maxExExPoints}" step="0.25" value="${finalGradeCur}"
+                                        <input type="number" id="grade-global-${ex.id}" name="grade-global-${ex.id}" min="0" max="${maxExPoints}" step="0.25" value="${finalGradeCur}"
                                             ${(modeCur === 'detail' || window.isTrimesterBlocked(assignment.trimester, assignment.academicYear)) ? 'disabled' : ''}
                                             onchange="updateGrade('${studentId}','${assignmentId}','${ex.id}','final','final','final',this.value)"
                                             onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter('${ex.id}', this); }"
@@ -751,9 +785,82 @@
                 }
             }
         }
+        // If simple single-exercise assignment is explicitly cleared, also clear assignment-level .global
+        if (isSimple && assignment?.exercises?.length === 1 && (val === '' || val === null || val === undefined)) {
+            data.grades[studentId][assignmentId].global = '';
+        }
+
         saveData();
         window.recalculateTotals(assignmentId, studentId);
         window.updateCustomStudentSelectorTrigger();
+    };
+
+    window.clearGlobalAssignmentGradeFromNotes = function(studentId, assignmentId) {
+        const data = getData();
+        const t = getTranslations()[getLang()];
+        const assignment = data.assignments.find(a => a.id === assignmentId);
+        if (window.isTrimesterBlocked(assignment?.trimester, assignment?.academicYear)) {
+            if (window.showToast) window.showToast(t.trimesterLockedAlert || 'Ce trimestre est verrouillé.', 'error');
+            return;
+        }
+
+        const modal = document.getElementById('exercise-total-modal');
+        const content = modal ? modal.querySelector('.modal-content') : null;
+        if (!modal || !content) return;
+
+        const student = (window.currentClassStudents || []).find(s => s.id === studentId) || data.students.find(s => s.id === studentId);
+        const currentGlobal = data.grades[studentId]?.[assignmentId]?.global;
+
+        modal.dataset.studentId = studentId;
+        modal.dataset.assignmentId = assignmentId;
+
+        content.innerHTML = `
+            <div class="p-6 sm:p-8">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="font-black text-slate-800 text-base sm:text-lg">${t.confirmClearGlobalTitle || 'Effacer la note globale ?'}</h3>
+                        <p class="text-xs text-slate-500 font-bold truncate">${student ? student.name : ''} — ${assignment ? assignment.name : ''}</p>
+                    </div>
+                </div>
+                <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+                    ${t.confirmClearGlobalDesc || `Voulez-vous vraiment effacer la note globale (${currentGlobal}) de cet élève pour ce devoir ?`}
+                </p>
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="window.closeExerciseTotalConfirm()" class="flex-1 py-3 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all text-sm">
+                        ${t.cancel || 'Annuler'}
+                    </button>
+                    <button type="button" onclick="window.confirmClearGlobalAssignmentGrade('${studentId}', '${assignmentId}')" class="flex-1 py-3 rounded-2xl font-bold text-white bg-red-600 hover:bg-red-700 transition-all text-sm shadow-lg shadow-red-600/20">
+                        ${t.delete || 'Effacer'}
+                    </button>
+                </div>
+            </div>
+        `;
+
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    };
+
+    window.confirmClearGlobalAssignmentGrade = async function(studentId, assignmentId) {
+        const data = getData();
+        const t = getTranslations()[getLang()];
+        const currentGrades = data.grades[studentId]?.[assignmentId];
+        if (window.historyService && currentGrades) {
+            window.historyService.pushState(studentId, assignmentId, currentGrades);
+        }
+        if (data.grades[studentId]?.[assignmentId]) {
+            data.grades[studentId][assignmentId].global = '';
+        }
+        window.closeExerciseTotalConfirm();
+        saveData();
+        await window.loadGradeEntry();
+        window.updateCustomStudentSelectorTrigger();
+        window.renderStudentListInSelector();
+        if (window.showToast) {
+            window.showToast(t.globalGradeCleared || 'Note globale effacée.', 'success');
+        }
     };
 
     window.setExerciseMode = async function(studentId, assignmentId, exId, mode) {
@@ -893,7 +1000,7 @@
             if (!isTrulyEmpty) grandTotal += exTotal;
         }
         
-        // If we have exercises defined, sync or clear the global assignment total
+        // If we have exercises defined, sync the global assignment total when exercises have grades
         let hasAnyGrade = false;
         if (assignment.exercises && assignment.exercises.length > 0) {
             for (const ex of assignment.exercises) {
@@ -904,16 +1011,18 @@
             }
             if (hasAnyGrade) {
                 studentGrades.global = grandTotal;
-            } else {
-                studentGrades.global = '';
             }
+            // Do NOT clear studentGrades.global when no exercise has a grade —
+            // a global-only grade may have been entered from the Summary tab.
         }
 
         const totalEl = document.getElementById('grade-total');
         if (totalEl) {
             // Priority: if no exercise has a grade, use the global assignment grade if it exists
             let finalDisplayTotal = grandTotal;
-            if (!hasAnyGrade && assignment.exercises && assignment.exercises.length > 0) {
+            if (!hasAnyGrade && studentGrades.global !== undefined && studentGrades.global !== '') {
+                finalDisplayTotal = parseFloat(studentGrades.global) || 0;
+            } else if (!hasAnyGrade && assignment.exercises && assignment.exercises.length > 0) {
                 finalDisplayTotal = 0;
             } else if (grandTotal === 0 && studentGrades.global !== undefined && studentGrades.global !== '') {
                 finalDisplayTotal = parseFloat(studentGrades.global) || 0;
@@ -1086,7 +1195,9 @@
         const assignment = data.assignments.find(a => a.id === assignmentId);
         if (!assignment || !assignment.exercises || assignment.exercises.length === 0) return false;
         const studentGrades = data.grades[studentId]?.[assignmentId] || {};
-        return assignment.exercises.every(ex => window.isExerciseFullyGraded(studentGrades, ex));
+        if (assignment.exercises.every(ex => window.isExerciseFullyGraded(studentGrades, ex))) return true;
+        const hasAnyEx = assignment.exercises.some(ex => window.hasAnyGradeForExercise(studentGrades, ex));
+        return !hasAnyEx && studentGrades.global !== undefined && studentGrades.global !== '';
     }
 
     function findNextIncompleteStudentIndex(assignmentId) {
@@ -1678,11 +1789,15 @@
             }
         });
 
+        const hasGlobalOnly = count === 0 && studentGrades.global !== undefined && studentGrades.global !== '';
+        const globalGrade = hasGlobalOnly ? studentGrades.global : null;
+
         let status = 'none';
         if (count === total && total > 0) status = 'completed';
         else if (count > 0) status = 'partial';
+        else if (hasGlobalOnly) status = 'completed';
 
-        return { count, total, scores, status };
+        return { count, total, scores, status, hasGlobalOnly, globalGrade };
     }
 
     window.updateCustomStudentSelectorTrigger = function() {
@@ -1796,18 +1911,26 @@
             return;
         }
 
+        const maxAssignmentPts = assignment ? gradesSvc().getAssignmentMaxPoints(assignment) : '';
+
         listContainer.innerHTML = items.map(item => {
             const s = item.student;
             const p = item.progress;
             const isActive = s.id === currentStudentId;
             
-            // Format scores list
-            const scoresHtml = p.scores.map((score, idx) => {
-                const isFocused = assignment && assignment.exercises[idx]?.id === exerciseFocusFilter;
-                const baseClass = score === '-' ? 'empty' : 'filled';
-                const focusClass = isFocused ? 'ring-2 ring-amber-400 ring-offset-1' : '';
-                return `<span class="grade-pill ${baseClass} ${focusClass}">${score}</span>`;
-            }).join('');
+            // Format scores list (show global grade pill if graded via Summary without exercise details)
+            const scoresHtml = p.hasGlobalOnly
+                ? `<span class="grade-pill filled font-black text-xs px-2.5 py-1 whitespace-nowrap" dir="ltr" title="${t.globalGrade || 'Note globale'}">${p.globalGrade}${maxAssignmentPts ? ` / ${maxAssignmentPts}` : ''}</span>`
+                : p.scores.map((score, idx) => {
+                    const isFocused = assignment && assignment.exercises[idx]?.id === exerciseFocusFilter;
+                    const baseClass = score === '-' ? 'empty' : 'filled';
+                    const focusClass = isFocused ? 'ring-2 ring-amber-400 ring-offset-1' : '';
+                    return `<span class="grade-pill ${baseClass} ${focusClass}">${score}</span>`;
+                }).join('');
+
+            const progressText = p.hasGlobalOnly
+                ? (t.globalGrade || 'Note globale')
+                : `${p.count}/${p.total} ${t.graded || 'notés'}`;
 
             return `
                 <div onclick="selectStudentFromCustomList('${s.id}')" 
@@ -1817,8 +1940,8 @@
                         <div class="min-w-0">
                             <p class="font-black text-slate-800 text-sm sm:text-base truncate">${s.name}</p>
                             <div class="flex items-center gap-1.5">
-                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-tight">
-                                    ${p.count}/${p.total} ${t.graded || 'notés'}
+                                <span class="text-[10px] font-bold ${p.hasGlobalOnly ? 'text-amber-600' : 'text-slate-400'} uppercase tracking-tight">
+                                    ${progressText}
                                 </span>
                                 ${p.status === 'completed' ? '✅' : ''}
                             </div>
