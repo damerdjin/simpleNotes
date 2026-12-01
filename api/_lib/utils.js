@@ -2,23 +2,43 @@ import jwt from 'jsonwebtoken';
 import cookie from 'cookie';
 import { supabase } from './supabase.js';
 
-const SECRET = process.env.JWT_SECRET || 'default-secret-change-me';
+export function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('Missing required JWT_SECRET environment variable');
+  }
+  return secret;
+}
+
+export function parseJsonBody(req) {
+  if (!req || req.body == null) return {};
+  if (typeof req.body === 'string') {
+    try {
+      return JSON.parse(req.body);
+    } catch {
+      return {};
+    }
+  }
+  return typeof req.body === 'object' ? req.body : {};
+}
 
 export function signToken(payload) {
-  return jwt.sign(payload, SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: '7d' });
 }
 
 export function verifyToken(token) {
+  const secret = getJwtSecret();
   try {
-    return jwt.verify(token, SECRET);
+    return jwt.verify(token, secret);
   } catch (e) {
     return null;
   }
 }
 
 export async function verifyTokenAndVersion(token) {
+  const secret = getJwtSecret();
   try {
-    const decoded = jwt.verify(token, SECRET);
+    const decoded = jwt.verify(token, secret);
     if (!decoded || !decoded.id) {
       return null;
     }
@@ -66,7 +86,6 @@ export function setAuthCookie(res, token) {
   }
 
   const serialized = cookie.serialize('auth_token', token, cookieOptions);
-  console.log('Set-Cookie Header Value:', serialized);
   
   // Safely add cookie without overwriting existing Set-Cookie headers
   let prev = res.getHeader('Set-Cookie');

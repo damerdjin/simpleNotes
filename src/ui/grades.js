@@ -1,4 +1,6 @@
 
+import { escapeHtml, escapeJsArg } from './sanitize.js';
+
 (function () {
     // Helper to access globals
     const getData = () => window.data;
@@ -71,8 +73,8 @@
             const matchTrimester = globalTrimester ? (a.trimester || '') === globalTrimester : false;
             return matchClass && matchUser && matchAcademicYear && matchTrimester;
         });
-        assignmentSelect.innerHTML = `<option value="">-- ${t.selectAssignment || 'Sélectionner un devoir'} --</option>` +
-            filteredAssignments.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+        assignmentSelect.innerHTML = `<option value="">-- ${escapeHtml(t.selectAssignment || 'Sélectionner un devoir')} --</option>` +
+            filteredAssignments.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join('');
 
         // Mise à jour de la liste des élèves (Combiner locaux + partagés)
         let localStudents = data.students.filter(s => s.className === selectedClass && (s.importedBy || 'unknown') === userId && (s.academicYear || '') === globalAcademicYear);
@@ -117,8 +119,8 @@
             return firstA.localeCompare(firstB);
         });
 
-        studentSelect.innerHTML = `<option value="">-- ${t.selectStudent || 'Sélectionner un élève'} --</option>` +
-            filteredStudents.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        studentSelect.innerHTML = `<option value="">-- ${escapeHtml(t.selectStudent || 'Sélectionner un élève')} --</option>` +
+            filteredStudents.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
 
         // Tenter de restaurer les sélections si elles sont toujours valides
         if (currentAssignmentId && filteredAssignments.some(a => a.id === currentAssignmentId)) {
@@ -176,10 +178,10 @@
         const color = window.currentClassColor || '#3b82f6';
         
         let qHtml = `
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col gap-3 transition-all hover:border-[color:var(--theme-color)] hover:bg-[color:var(--theme-color)]/5 group" style="--theme-color: ${color}">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col gap-3 transition-all hover:border-[color:var(--theme-color)] hover:bg-[color:var(--theme-color)]/5 group" style="--theme-color: ${escapeHtml(color)}">
             <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-slate-700">${window.getQuestionDisplayName(assignmentId, exId, q.id, partId)}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 bg-white border border-slate-200 rounded-full text-slate-500 group-hover:border-[color:var(--theme-color)] group-hover:text-[color:var(--theme-color)] transition-colors" id="q-total-${q.id}">0 / ${maxPts}</span>
+                <span class="text-sm font-bold text-slate-700">${escapeHtml(window.getQuestionDisplayName(assignmentId, exId, q.id, partId))}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 bg-white border border-slate-200 rounded-full text-slate-500 group-hover:border-[color:var(--theme-color)] group-hover:text-[color:var(--theme-color)] transition-colors" id="q-total-${escapeHtml(q.id)}">0 / ${escapeHtml(maxPts)}</span>
             </div>`;
         
         if (!q.subQuestions || q.subQuestions.length === 0) {
@@ -187,13 +189,13 @@
             const isBlocked = window.isTrimesterBlocked(assignment?.trimester, assignment?.academicYear);
             qHtml += `
             <div class="relative ${(mode === 'global' || isBlocked) ? 'opacity-40 grayscale pointer-events-none' : ''}">
-                <input type="number" id="grade-direct-${q.id}" name="grade-direct-${q.id}" min="0" max="${q.maxPoints}" step="0.25" value="${val}"
+                <input type="number" id="grade-direct-${escapeHtml(q.id)}" name="grade-direct-${escapeHtml(q.id)}" min="0" max="${escapeHtml(q.maxPoints)}" step="0.25" value="${escapeHtml(val)}"
                     ${(mode === 'global' || isBlocked) ? 'disabled' : ''}
-                    onchange="updateGrade('${studentId}','${assignmentId}','${exId}','${partKey}','${q.id}','direct',this.value)"
-                    onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter('${exId}', this); }"
+                    onchange="updateGrade(${escapeJsArg(studentId)},${escapeJsArg(assignmentId)},${escapeJsArg(exId)},${escapeJsArg(partKey)},${escapeJsArg(q.id)},'direct',this.value)"
+                    onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter(${escapeJsArg(exId)}, this); }"
                     dir="ltr" class="w-full min-w-[80px] p-2.5 bg-white border-2 border-slate-200 rounded-lg text-center font-bold text-slate-700 focus:border-[color:var(--theme-color)] focus:ring-4 focus:ring-[color:var(--theme-color)]/10 outline-none transition-all ${isBlocked ? 'cursor-not-allowed' : ''}" 
                     placeholder="0">
-                <div class="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-slate-300 pointer-events-none">/ ${q.maxPoints}</div>
+                <div class="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-slate-300 pointer-events-none">/ ${escapeHtml(q.maxPoints)}</div>
             </div>`;
         } else {
             const isBlocked = window.isTrimesterBlocked(assignment?.trimester, assignment?.academicYear);
@@ -203,13 +205,13 @@
                 return `
                 <div class="space-y-1 ${(mode === 'global' || isBlocked) ? 'opacity-40 grayscale pointer-events-none' : ''}">
                     <div class="flex justify-between px-1">
-                        <span class="text-[10px] font-bold text-slate-500 uppercase">${window.getSubQuestionLetter(q, sq.id)})</span>
-                        <span class="text-[10px] font-bold text-slate-400">/${sq.maxPoints}</span>
+                        <span class="text-[10px] font-bold text-slate-500 uppercase">${escapeHtml(window.getSubQuestionLetter(q, sq.id))})</span>
+                        <span class="text-[10px] font-bold text-slate-400">/${escapeHtml(sq.maxPoints)}</span>
                     </div>
-                    <input type="number" id="grade-sq-${sq.id}" name="grade-sq-${sq.id}" min="0" max="${sq.maxPoints}" step="0.25" value="${val}"
+                    <input type="number" id="grade-sq-${escapeHtml(sq.id)}" name="grade-sq-${escapeHtml(sq.id)}" min="0" max="${escapeHtml(sq.maxPoints)}" step="0.25" value="${escapeHtml(val)}"
                         ${(mode === 'global' || isBlocked) ? 'disabled' : ''}
-                        onchange="updateGrade('${studentId}','${assignmentId}','${exId}','${partKey}','${q.id}','${sq.id}',this.value)"
-                        onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter('${exId}', this); }"
+                        onchange="updateGrade(${escapeJsArg(studentId)},${escapeJsArg(assignmentId)},${escapeJsArg(exId)},${escapeJsArg(partKey)},${escapeJsArg(q.id)},${escapeJsArg(sq.id)},this.value)"
+                        onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter(${escapeJsArg(exId)}, this); }"
                         dir="ltr" class="w-full p-2 bg-white border-2 border-slate-200 rounded-lg text-center font-bold text-slate-700 focus:border-[color:var(--theme-color)] focus:ring-4 focus:ring-[color:var(--theme-color)]/10 outline-none transition-all text-xs ${isBlocked ? 'cursor-not-allowed' : ''}"
                         placeholder="0">
                 </div>`;
@@ -325,30 +327,33 @@
         const hasHistory = await window.historyService?.hasHistory(studentId, assignmentId);
 
         // Student Header Card (Optimized for Mobile & RTL)
+        const classDisplay = typeof window.formatClassDisplayName === 'function'
+            ? window.formatClassDisplayName(student.className || document.getElementById('select-class-grades')?.value || '')
+            : (student.className || document.getElementById('select-class-grades')?.value || '');
         let html = `
-        <div class="rounded-2xl p-4 sm:p-6 mb-4 sm:mb-6 text-white shadow-lg relative overflow-hidden" style="background-color: ${color}">
+        <div class="rounded-2xl p-4 sm:p-6 mb-4 sm:mb-6 text-white shadow-lg relative overflow-hidden" style="background-color: ${escapeHtml(color)}">
             <div class="absolute top-0 ${bgIconPos} p-2 sm:p-4 opacity-10">
                 <svg class="w-16 h-16 sm:w-20 sm:h-20" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
             </div>
             <div class="relative z-10 flex flex-col gap-4">
                 <div class="flex flex-col gap-2 w-full text-center sm:text-start">
-                    <h3 class="text-xl sm:text-3xl font-black leading-tight break-words" title="${student.name}">${student.name}</h3>
+                    <h3 class="text-xl sm:text-3xl font-black leading-tight break-words" title="${escapeHtml(student.name)}">${escapeHtml(student.name)}</h3>
                     <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 opacity-90">
-                        <span class="text-xs sm:text-sm font-bold bg-white/20 px-3 py-1 rounded-full">${typeof window.formatClassDisplayName === 'function' ? window.formatClassDisplayName(student.className || document.getElementById('select-class-grades')?.value || '') : (student.className || document.getElementById('select-class-grades')?.value || '')}</span>
-                        <span class="text-xs sm:text-sm font-bold bg-black/10 px-3 py-1 rounded-full break-words max-w-full">${assignment.name}</span>
+                        <span class="text-xs sm:text-sm font-bold bg-white/20 px-3 py-1 rounded-full">${escapeHtml(classDisplay)}</span>
+                        <span class="text-xs sm:text-sm font-bold bg-black/10 px-3 py-1 rounded-full break-words max-w-full">${escapeHtml(assignment.name)}</span>
                         ${hasHistory ? `
-                            <button onclick="undoLastGrade('${studentId}', '${assignmentId}')" class="p-1 px-3 bg-white/20 hover:bg-white/40 rounded-lg transition-all flex items-center gap-1.5 text-[10px] sm:text-xs font-bold shadow-sm" title="${t.undo || 'Annuler'}">
+                            <button onclick="undoLastGrade(${escapeJsArg(studentId)}, ${escapeJsArg(assignmentId)})" class="p-1 px-3 bg-white/20 hover:bg-white/40 rounded-lg transition-all flex items-center gap-1.5 text-[10px] sm:text-xs font-bold shadow-sm" title="${escapeHtml(t.undo || 'Annuler')}">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg>
-                                ${t.undo || 'Annuler'}
+                                ${escapeHtml(t.undo || 'Annuler')}
                             </button>
                         ` : ''}
                     </div>
                 </div>
                 <div class="bg-white/15 backdrop-blur-md rounded-xl px-4 py-3 border border-white/25 flex items-center justify-between w-full shadow-inner">
-                    <span class="text-[10px] sm:text-xs font-black uppercase tracking-widest opacity-80 whitespace-nowrap">${t.total || 'Total'}</span>
+                    <span class="text-[10px] sm:text-xs font-black uppercase tracking-widest opacity-80 whitespace-nowrap">${escapeHtml(t.total || 'Total')}</span>
                     <div class="flex items-baseline gap-1" dir="ltr">
                         <span id="grade-total" class="text-3xl sm:text-4xl font-black text-white">0</span>
-                        <span class="text-sm sm:text-base font-bold text-white/70">/ ${maxAssignmentPoints}</span>
+                        <span class="text-sm sm:text-base font-bold text-white/70">/ ${escapeHtml(maxAssignmentPoints)}</span>
                     </div>
                 </div>
             </div>
@@ -369,18 +374,18 @@
                     </div>
                     <div class="min-w-0">
                         <div class="text-sm sm:text-base font-black text-amber-900">
-                            ${t.globalGrade || 'Note globale'} : <span dir="ltr">${studentGradesObj.global} / ${maxAssignmentPoints}</span>
+                            ${escapeHtml(t.globalGrade || 'Note globale')} : <span dir="ltr">${escapeHtml(studentGradesObj.global)} / ${escapeHtml(maxAssignmentPoints)}</span>
                         </div>
                         <p class="text-xs text-amber-700 font-medium">
-                            ${t.globalGradeFromSummaryHint || 'Saisie depuis le Récapitulatif — aucun détail par exercice.'}
+                            ${escapeHtml(t.globalGradeFromSummaryHint || 'Saisie depuis le Récapitulatif — aucun détail par exercice.')}
                         </p>
                     </div>
                 </div>
                 ${!isLocked ? `
-                    <button type="button" onclick="window.clearGlobalAssignmentGradeFromNotes('${studentId}', '${assignmentId}')"
+                    <button type="button" onclick="window.clearGlobalAssignmentGradeFromNotes(${escapeJsArg(studentId)}, ${escapeJsArg(assignmentId)})"
                         class="shrink-0 px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-amber-800 hover:bg-red-50 hover:border-red-300 hover:text-red-700 font-bold text-xs transition-all shadow-sm flex items-center justify-center gap-1.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                        ${t.clearGlobalGrade || 'Effacer cette note globale'}
+                        ${escapeHtml(t.clearGlobalGrade || 'Effacer cette note globale')}
                     </button>
                 ` : ''}
             </div>`;
@@ -439,26 +444,26 @@
 
             html += `
             <div class="col-span-full">
-                <div class="bg-white border-2 border-slate-100 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 transition-all hover:border-[color:var(--theme-color)] group overflow-hidden" style="--theme-color: ${color}">
+                <div class="bg-white border-2 border-slate-100 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 transition-all hover:border-[color:var(--theme-color)] group overflow-hidden" style="--theme-color: ${escapeHtml(color)}">
                     <div class="flex items-center gap-4 w-full">
                         <div class="w-12 h-12 sm:w-16 sm:h-16 bg-[color:var(--theme-color)] text-white rounded-xl sm:rounded-2xl flex items-center justify-center text-xl sm:text-3xl font-black shadow-md shrink-0">
                             <svg class="w-6 h-6 sm:w-8 sm:h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <h3 class="text-lg sm:text-2xl font-black text-slate-800 tracking-tight leading-tight truncate sm:whitespace-normal">${displayName}</h3>
-                            <p class="text-[10px] sm:text-sm text-slate-500 font-bold uppercase tracking-wide line-clamp-2">${displaySubName}</p>
+                            <h3 class="text-lg sm:text-2xl font-black text-slate-800 tracking-tight leading-tight truncate sm:whitespace-normal">${escapeHtml(displayName)}</h3>
+                            <p class="text-[10px] sm:text-sm text-slate-500 font-bold uppercase tracking-wide line-clamp-2">${escapeHtml(displaySubName)}</p>
                         </div>
                     </div>
                     
                     <div class="w-full md:w-64 shrink-0 mt-2 md:mt-0">
                         <div class="relative w-full">
-                            <input type="number" id="grade-simple-${qId}" name="grade-simple-${qId}" inputmode="decimal" min="0" max="${maxPts}" step="0.25" value="${val}"
+                            <input type="number" id="grade-simple-${escapeHtml(qId)}" name="grade-simple-${escapeHtml(qId)}" inputmode="decimal" min="0" max="${escapeHtml(maxPts)}" step="0.25" value="${escapeHtml(val)}"
                                 ${window.isTrimesterBlocked(assignment.trimester, assignment.academicYear) ? 'disabled' : ''}
-                                onchange="updateGrade('${studentId}','${assignmentId}','${ex.id}','${partKey}','${qId}','direct',this.value)"
-                                onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter('${ex.id}', this); }"
+                                onchange="updateGrade(${escapeJsArg(studentId)},${escapeJsArg(assignmentId)},${escapeJsArg(ex.id)},${escapeJsArg(partKey)},${escapeJsArg(qId)},'direct',this.value)"
+                                onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter(${escapeJsArg(ex.id)}, this); }"
                                 dir="ltr" class="w-full py-3 sm:py-5 bg-slate-50 border-2 border-slate-200 rounded-xl sm:rounded-2xl text-center font-black text-slate-800 text-3xl sm:text-4xl focus:border-[color:var(--theme-color)] focus:bg-white focus:ring-4 focus:ring-[color:var(--theme-color)]/10 outline-none transition-all shadow-inner ${window.isTrimesterBlocked(assignment.trimester, assignment.academicYear) ? 'cursor-not-allowed' : ''}" 
                                 placeholder="0">
-                            <div class="absolute right-4 sm:right-5 top-1/2 -translate-y-1/2 text-xs sm:text-lg font-black text-slate-300 pointer-events-none">/ ${maxPts}</div>
+                            <div class="absolute right-4 sm:right-5 top-1/2 -translate-y-1/2 text-xs sm:text-lg font-black text-slate-300 pointer-events-none">/ ${escapeHtml(maxPts)}</div>
                         </div>
                     </div>
                 </div>
@@ -505,26 +510,26 @@
                 
                 // Exercise Card
                 let exHtml = `
-                <div class="group border border-slate-200 rounded-2xl overflow-hidden bg-white hover:shadow-xl hover:border-[color:var(--theme-color)] transition-all duration-300 mb-4" style="--theme-color: ${color}">
+                <div class="group border border-slate-200 rounded-2xl overflow-hidden bg-white hover:shadow-xl hover:border-[color:var(--theme-color)] transition-all duration-300 mb-4" style="--theme-color: ${escapeHtml(color)}">
                     <!-- Header Section -->
-                    <div class="p-4 sm:p-5 flex items-center justify-between cursor-pointer select-none bg-gradient-to-r from-white to-slate-50/50" onclick="window.toggleAccordion('${accordionId}')">
+                    <div class="p-4 sm:p-5 flex items-center justify-between cursor-pointer select-none bg-gradient-to-r from-white to-slate-50/50" onclick="window.toggleAccordion(${escapeJsArg(accordionId)})">
                         <div class="flex items-center gap-3 sm:gap-4 min-w-0">
                             <div class="w-8 h-8 sm:w-10 sm:h-10 bg-[color:var(--theme-color)] text-white rounded-xl flex items-center justify-center font-black shadow-lg shadow-[color:var(--theme-color)]/30 group-hover:scale-110 transition-transform duration-300 shrink-0">
                                 ${exIndex + 1}
                             </div>
                             <div class="min-w-0">
                                 <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                                    <h3 class="font-black text-slate-800 tracking-tight truncate text-sm sm:text-base">${ex.name ? (ex.name === 'Global' ? t.globalMode : ex.name) : (t.exercise || 'Exercice') + ' ' + (exIndex + 1)}</h3>
-                                    <span class="inline-flex w-fit px-2 py-0.5 bg-[color:var(--theme-color)]/10 text-[color:var(--theme-color)] text-[9px] sm:text-[10px] font-black rounded-full border border-[color:var(--theme-color)]/20 uppercase tracking-wider">${maxExPoints} ${t.pointsAbbr || 'pts'}</span>
+                                    <h3 class="font-black text-slate-800 tracking-tight truncate text-sm sm:text-base">${escapeHtml(ex.name ? (ex.name === 'Global' ? t.globalMode : ex.name) : (t.exercise || 'Exercice') + ' ' + (exIndex + 1))}</h3>
+                                    <span class="inline-flex w-fit px-2 py-0.5 bg-[color:var(--theme-color)]/10 text-[color:var(--theme-color)] text-[9px] sm:text-[10px] font-black rounded-full border border-[color:var(--theme-color)]/20 uppercase tracking-wider">${escapeHtml(maxExPoints)} ${escapeHtml(t.pointsAbbr || 'pts')}</span>
                                 </div>
                             </div>
                         </div>
                         
                         <div class="flex items-center gap-2 sm:gap-3">
-                            <span id="ex-total-${ex.id}" class="px-2 sm:px-4 py-1 sm:py-1.5 bg-[color:var(--theme-color)]/10 text-[color:var(--theme-color)] font-black rounded-lg sm:rounded-xl text-[10px] sm:text-sm border border-[color:var(--theme-color)]/20 shadow-sm whitespace-nowrap">
+                            <span id="ex-total-${escapeHtml(ex.id)}" class="px-2 sm:px-4 py-1 sm:py-1.5 bg-[color:var(--theme-color)]/10 text-[color:var(--theme-color)] font-black rounded-lg sm:rounded-xl text-[10px] sm:text-sm border border-[color:var(--theme-color)]/20 shadow-sm whitespace-nowrap">
                                 0
                             </span>
-                            <div id="icon-${accordionId}" class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400 group-hover:bg-[color:var(--theme-color)] group-hover:text-white group-hover:border-[color:var(--theme-color)] transition-all duration-500 shadow-sm shrink-0">
+                            <div id="icon-${escapeHtml(accordionId)}" class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400 group-hover:bg-[color:var(--theme-color)] group-hover:text-white group-hover:border-[color:var(--theme-color)] transition-all duration-500 shadow-sm shrink-0">
                                 <svg class="w-4 h-4 sm:w-5 sm:h-5 transform transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path>
                                 </svg>
@@ -533,7 +538,7 @@
                     </div>
     
                     <!-- Content Section -->
-                    <div id="accordion-${accordionId}" class="accordion-content border-t border-slate-100 bg-white" style="max-height: 0; opacity: 0; visibility: hidden;">
+                    <div id="accordion-${escapeHtml(accordionId)}" class="accordion-content border-t border-slate-100 bg-white" style="max-height: 0; opacity: 0; visibility: hidden;">
                         <div class="p-6 space-y-6">`;
     
                 if (showSwitcher) {
@@ -547,25 +552,25 @@
                                     <div class="inline-flex bg-slate-200 p-0.5 rounded-lg shadow-inner">
                                         <button type="button" 
                                             class="px-3 py-1 rounded-md text-[10px] font-bold transition-all ${modeCur === 'detail' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}" 
-                                            onclick="event.stopPropagation(); setExerciseMode('${studentId}','${assignmentId}','${ex.id}','detail')">
-                                            ${t.detailMode || 'Détaillé'}
+                                            onclick="event.stopPropagation(); setExerciseMode(${escapeJsArg(studentId)},${escapeJsArg(assignmentId)},${escapeJsArg(ex.id)},'detail')">
+                                            ${escapeHtml(t.detailMode || 'Détaillé')}
                                         </button>
                                         <button type="button" 
                                             class="px-3 py-1 rounded-md text-[10px] font-bold transition-all ${modeCur === 'global' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}" 
-                                            onclick="event.stopPropagation(); setExerciseMode('${studentId}','${assignmentId}','${ex.id}','global')">
-                                            ${t.globalMode || 'Global'}
+                                            onclick="event.stopPropagation(); setExerciseMode(${escapeJsArg(studentId)},${escapeJsArg(assignmentId)},${escapeJsArg(ex.id)},'global')">
+                                            ${escapeHtml(t.globalMode || 'Global')}
                                         </button>
                                     </div>
                                 </div>
 
                                 <!-- Global Grade Input -->
                                 <div class="flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto border-t border-slate-200 sm:border-0 pt-3 sm:pt-0 mt-1 sm:mt-0 flex-1 min-w-0 ${modeCur === 'detail' ? 'opacity-40 grayscale pointer-events-none' : ''}">
-                                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-tight truncate mr-2 sm:mr-0 flex-1 min-w-0">${t.globalGrade || 'Note globale'} :</span>
+                                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-tight truncate mr-2 sm:mr-0 flex-1 min-w-0">${escapeHtml(t.globalGrade || 'Note globale')} :</span>
                                     <div class="shrink-0">
-                                        <input type="number" id="grade-global-${ex.id}" name="grade-global-${ex.id}" min="0" max="${maxExPoints}" step="0.25" value="${finalGradeCur}"
+                                        <input type="number" id="grade-global-${escapeHtml(ex.id)}" name="grade-global-${escapeHtml(ex.id)}" min="0" max="${escapeHtml(maxExPoints)}" step="0.25" value="${escapeHtml(finalGradeCur)}"
                                             ${(modeCur === 'detail' || window.isTrimesterBlocked(assignment.trimester, assignment.academicYear)) ? 'disabled' : ''}
-                                            onchange="updateGrade('${studentId}','${assignmentId}','${ex.id}','final','final','final',this.value)"
-                                            onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter('${ex.id}', this); }"
+                                            onchange="updateGrade(${escapeJsArg(studentId)},${escapeJsArg(assignmentId)},${escapeJsArg(ex.id)},'final','final','final',this.value)"
+                                            onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter(${escapeJsArg(ex.id)}, this); }"
                                             dir="ltr" class="w-28 min-w-[110px] p-2 bg-white border-2 border-amber-200 rounded-xl text-center font-black text-slate-700 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 outline-none transition-all text-sm ${(modeCur === 'detail' || window.isTrimesterBlocked(assignment.trimester, assignment.academicYear)) ? 'cursor-not-allowed' : ''}" 
                                             placeholder="0" onclick="event.stopPropagation()">
                                     </div>
@@ -580,14 +585,14 @@
                                      <div class="w-8 h-8 shrink-0 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center">
                                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                      </div>
-                                     <span class="text-xs font-bold text-blue-900 break-words">${t.globalGrade || 'Note globale'}</span>
+                                     <span class="text-xs font-bold text-blue-900 break-words">${escapeHtml(t.globalGrade || 'Note globale')}</span>
                                 </div>
                                 <div class="flex items-center gap-3 w-full sm:w-auto shrink-0">
                                     <div class="w-full sm:w-32">
-                                        <input type="number" id="grade-single-simple-${ex.id}" name="grade-single-simple-${ex.id}" min="0" max="${maxExPoints}" step="0.25" value="${displayVal}"
+                                        <input type="number" id="grade-single-simple-${escapeHtml(ex.id)}" name="grade-single-simple-${escapeHtml(ex.id)}" min="0" max="${escapeHtml(maxExPoints)}" step="0.25" value="${escapeHtml(displayVal)}"
                                             ${window.isTrimesterBlocked(assignment.trimester, assignment.academicYear) ? 'disabled' : ''}
-                                            onchange="updateGrade('${studentId}','${assignmentId}','${ex.id}','final','final','final',this.value)"
-                                            onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter('${ex.id}', this); }"
+                                            onchange="updateGrade(${escapeJsArg(studentId)},${escapeJsArg(assignmentId)},${escapeJsArg(ex.id)},'final','final','final',this.value)"
+                                            onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter(${escapeJsArg(ex.id)}, this); }"
                                             dir="ltr" class="w-full p-2.5 bg-white border-2 border-blue-200 rounded-xl text-center font-black text-blue-900 focus:border-blue-500 outline-none transition-all shadow-sm text-sm ${window.isTrimesterBlocked(assignment.trimester, assignment.academicYear) ? 'cursor-not-allowed' : ''}" 
                                             placeholder="0">
                                     </div>
@@ -603,14 +608,14 @@
                                     <div class="w-8 h-8 shrink-0 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                     </div>
-                                    <span class="text-xs font-bold text-blue-900 break-words">${t.grade || 'Note'}</span>
+                                    <span class="text-xs font-bold text-blue-900 break-words">${escapeHtml(t.grade || 'Note')}</span>
                                 </div>
                                 <div class="flex items-center gap-3 w-full sm:w-auto shrink-0">
                                     <div class="w-full sm:w-32">
-                                        <input type="number" id="grade-no-q-${ex.id}" name="grade-no-q-${ex.id}" min="0" max="${ex.maxPoints}" step="0.25" value="${val}"
+                                        <input type="number" id="grade-no-q-${escapeHtml(ex.id)}" name="grade-no-q-${escapeHtml(ex.id)}" min="0" max="${escapeHtml(ex.maxPoints)}" step="0.25" value="${escapeHtml(val)}"
                                             ${window.isTrimesterBlocked(assignment.trimester, assignment.academicYear) ? 'disabled' : ''}
-                                            onchange="updateGrade('${studentId}','${assignmentId}','${ex.id}','direct','direct','direct',this.value)"
-                                            onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter('${ex.id}', this); }"
+                                            onchange="updateGrade(${escapeJsArg(studentId)},${escapeJsArg(assignmentId)},${escapeJsArg(ex.id)},'direct','direct','direct',this.value)"
+                                            onkeydown="if(event.key==='Enter'){ event.stopImmediatePropagation(); this.blur(); window.handleGradeEnter(${escapeJsArg(ex.id)}, this); }"
                                             dir="ltr" class="w-full p-2.5 bg-white border-2 border-blue-200 rounded-xl text-center font-black text-blue-900 focus:border-blue-500 outline-none transition-all shadow-sm text-sm ${window.isTrimesterBlocked(assignment.trimester, assignment.academicYear) ? 'cursor-not-allowed' : ''}" 
                                             placeholder="0">
                                     </div>
@@ -632,7 +637,7 @@
                                     <div class="w-7 h-7 bg-indigo-100 text-indigo-600 rounded-lg flex items-center justify-center shrink-0">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
                                     </div>
-                                    <h4 class="font-black text-slate-700 text-[11px] uppercase tracking-wider">${part.name}</h4>
+                                    <h4 class="font-black text-slate-700 text-[11px] uppercase tracking-wider">${escapeHtml(part.name)}</h4>
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     ${(part.questions || []).map(q => window.renderGradeQuestion(q, studentId, assignmentId, ex.id, part.id)).join('')}
@@ -821,19 +826,19 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                     </div>
                     <div class="min-w-0">
-                        <h3 class="font-black text-slate-800 text-base sm:text-lg">${t.confirmClearGlobalTitle || 'Effacer la note globale ?'}</h3>
-                        <p class="text-xs text-slate-500 font-bold truncate">${student ? student.name : ''} — ${assignment ? assignment.name : ''}</p>
+                        <h3 class="font-black text-slate-800 text-base sm:text-lg">${escapeHtml(t.confirmClearGlobalTitle || 'Effacer la note globale ?')}</h3>
+                        <p class="text-xs text-slate-500 font-bold truncate">${escapeHtml(student ? student.name : '')} — ${escapeHtml(assignment ? assignment.name : '')}</p>
                     </div>
                 </div>
                 <p class="text-sm text-slate-600 mb-6 leading-relaxed">
-                    ${t.confirmClearGlobalDesc || `Voulez-vous vraiment effacer la note globale (${currentGlobal}) de cet élève pour ce devoir ?`}
+                    ${escapeHtml(t.confirmClearGlobalDesc || `Voulez-vous vraiment effacer la note globale (${currentGlobal}) de cet élève pour ce devoir ?`)}
                 </p>
                 <div class="flex items-center gap-3">
                     <button type="button" onclick="window.closeExerciseTotalConfirm()" class="flex-1 py-3 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all text-sm">
-                        ${t.cancel || 'Annuler'}
+                        ${escapeHtml(t.cancel || 'Annuler')}
                     </button>
-                    <button type="button" onclick="window.confirmClearGlobalAssignmentGrade('${studentId}', '${assignmentId}')" class="flex-1 py-3 rounded-2xl font-bold text-white bg-red-600 hover:bg-red-700 transition-all text-sm shadow-lg shadow-red-600/20">
-                        ${t.delete || 'Effacer'}
+                    <button type="button" onclick="window.confirmClearGlobalAssignmentGrade(${escapeJsArg(studentId)}, ${escapeJsArg(assignmentId)})" class="flex-1 py-3 rounded-2xl font-bold text-white bg-red-600 hover:bg-red-700 transition-all text-sm shadow-lg shadow-red-600/20">
+                        ${escapeHtml(t.delete || 'Effacer')}
                     </button>
                 </div>
             </div>
@@ -1162,25 +1167,25 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
                     </div>
                     <div class="min-w-0">
-                        <h3 class="font-black text-slate-800 text-base sm:text-lg truncate">${assignment.name}</h3>
-                        <p class="text-xs text-slate-500 font-bold truncate">${student ? student.name : ''}</p>
+                        <h3 class="font-black text-slate-800 text-base sm:text-lg truncate">${escapeHtml(assignment.name)}</h3>
+                        <p class="text-xs text-slate-500 font-bold truncate">${escapeHtml(student ? student.name : '')}</p>
                     </div>
                 </div>
 
                 <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200 text-center mb-6">
-                    <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">${t.assignmentTotal || 'Total du devoir'}</div>
+                    <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">${escapeHtml(t.assignmentTotal || 'Total du devoir')}</div>
                     <div class="flex items-baseline justify-center gap-2" dir="ltr">
-                        <span class="text-5xl sm:text-6xl font-black text-slate-800">${calculatedTotal}</span>
-                        <span class="text-xl sm:text-2xl font-bold text-slate-400">/ ${maxPts}</span>
+                        <span class="text-5xl sm:text-6xl font-black text-slate-800">${escapeHtml(calculatedTotal)}</span>
+                        <span class="text-xl sm:text-2xl font-bold text-slate-400">/ ${escapeHtml(maxPts)}</span>
                     </div>
                 </div>
 
                 <div class="flex items-center gap-3">
                     <button onclick="window.closeExerciseTotalConfirm()" class="flex-1 py-3.5 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-all text-sm">
-                        ${t.skip || 'Revenir'}
+                        ${escapeHtml(t.skip || 'Revenir')}
                     </button>
-                    <button onclick="window.confirmAssignmentTotal('${studentId}','${assignmentId}')" class="flex-1 py-3.5 rounded-2xl font-bold text-white transition-all text-sm shadow-lg" style="background-color: ${color}">
-                        ${t.confirm || 'Confirmer'}
+                    <button onclick="window.confirmAssignmentTotal(${escapeJsArg(studentId)},${escapeJsArg(assignmentId)})" class="flex-1 py-3.5 rounded-2xl font-bold text-white transition-all text-sm shadow-lg" style="background-color: ${escapeHtml(color)}">
+                        ${escapeHtml(t.confirm || 'Confirmer')}
                     </button>
                 </div>
             </div>
@@ -1466,7 +1471,7 @@
                 else if (count <= 10) countTextDesktop = `${count} طلاب`;
                 else countTextDesktop = `${count} طالباً`;
             }
-            const countLabel = `<span class="sm:hidden font-black text-xs">${count}</span><span class="hidden sm:inline">${countTextDesktop}</span>`;
+            const countLabel = `<span class="sm:hidden font-black text-xs">${escapeHtml(count)}</span><span class="hidden sm:inline">${escapeHtml(countTextDesktop)}</span>`;
 
             // LOGIQUE DE TAILLE DE POLICE DYNAMIQUE
             const cleanedName = typeof window.cleanClassName === 'function' ? window.cleanClassName(c) : c;
@@ -1488,12 +1493,12 @@
             const hasAssignments = classAssignments.length > 0;
 
             return `
-                <div onclick="${hasAssignments ? `selectGradeClass('${c}', '${color}')` : `window.openAssignmentModal(null, '${c}')`}" 
+                <div onclick="${hasAssignments ? `selectGradeClass(${escapeJsArg(c)}, ${escapeJsArg(color)})` : `window.openAssignmentModal(null, ${escapeJsArg(c)})`}" 
                     class="class-card-modern group relative bg-white p-3 sm:p-6 rounded-2xl sm:rounded-[2rem] border-2 transition-all duration-500 cursor-pointer overflow-hidden flex flex-col h-full hover:-translate-y-2 hover:shadow-xl hover:border-[color:var(--card-color)]"
-                    style="--card-color: ${color}; --card-color-alpha: ${colorAlpha};">
+                    style="--card-color: ${escapeHtml(color)}; --card-color-alpha: ${escapeHtml(colorAlpha)};">
                     
                     <!-- Decorative background blob -->
-                    <div class="absolute -start-8 -top-8 w-32 h-32 rounded-full opacity-[0.03] group-hover:opacity-[0.08] transition-all duration-700 group-hover:scale-150" style="background: ${color}"></div>
+                    <div class="absolute -start-8 -top-8 w-32 h-32 rounded-full opacity-[0.03] group-hover:opacity-[0.08] transition-all duration-700 group-hover:scale-150" style="background: ${escapeHtml(color)}"></div>
                     
                     <div class="relative z-10 flex flex-col h-full" style="${flexColFix}">
                         <div class="flex items-start justify-between mb-2 sm:mb-6" style="${flexRowFix}">
@@ -1503,27 +1508,27 @@
                                 </span>
                                 <!-- Année scolaire (PC uniquement) -->
                                 <span class="hidden sm:inline-flex items-center px-3 py-1 bg-blue-50/50 text-blue-600/70 rounded-full text-[10px] font-bold border border-blue-100/30 group-hover:bg-white/20 group-hover:text-white group-hover:border-transparent transition-all duration-300">
-                                    ${globalAcademicYear}
+                                    ${escapeHtml(globalAcademicYear)}
                                 </span>
                             </div>
                             
                             <div class="flex items-center" style="${flexRowFix}">
                                 <div class="level-badge w-7 h-7 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center text-xs sm:text-lg font-black text-white transform group-hover:rotate-6 transition-all duration-500 shadow-sm">
-                                    ${levelIcon}
+                                    ${escapeHtml(levelIcon)}
                                 </div>
                             </div>
                         </div>
                         
                         <div class="flex-grow flex flex-col justify-center py-1 sm:py-4" style="${flexColFix}">
-                            <h3 class="card-title-hover ${titleClass} text-slate-800 transition-colors duration-300 line-clamp-3 sm:line-clamp-2 break-words" style="word-break: break-word;" title="${c}">
-                                ${cleanedName}
+                            <h3 class="card-title-hover ${titleClass} text-slate-800 transition-colors duration-300 line-clamp-3 sm:line-clamp-2 break-words" style="word-break: break-word;" title="${escapeHtml(c)}">
+                                ${escapeHtml(cleanedName)}
                             </h3>
                             
                             ${!hasAssignments ? `
                             <div class="mt-4 sm:mt-6">
                                 <div class="w-full py-2 sm:py-3.5 bg-[color:var(--card-color)] text-white font-black rounded-xl sm:rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[color:var(--card-color)]/30 group-hover:scale-105 active:scale-95 transition-all duration-300 text-xs sm:text-sm">
                                     <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
-                                    ${t.createAssignmentTitle || 'Créer un Devoir'}
+                                    ${escapeHtml(t.createAssignmentTitle || 'Créer un Devoir')}
                                 </div>
                             </div>
                             ` : ''}
@@ -1602,36 +1607,36 @@
             else if (a.name.length > 12) nameFontClass = 'text-xs sm:text-base';
 
             return `
-            <div onclick="selectGradeAssignment('${a.id}')" 
+            <div onclick="selectGradeAssignment(${escapeJsArg(a.id)})" 
                 class="group relative bg-white p-4 sm:p-6 rounded-2xl sm:rounded-[2rem] border border-slate-200 hover:border-[color:var(--theme-color)] transition-all duration-300 cursor-pointer overflow-hidden hover:shadow-xl hover:-translate-y-1 flex flex-col"
-                style="--theme-color: ${color}">
+                style="--theme-color: ${escapeHtml(color)}">
                 
                 <!-- Accent top bar - always visible -->
-                <div class="absolute top-0 inset-x-0 h-1.5" style="background: ${color}"></div>
+                <div class="absolute top-0 inset-x-0 h-1.5" style="background: ${escapeHtml(color)}"></div>
 
                 <!-- Assignment name - first line -->
-                <h3 class="${nameFontClass} font-black text-slate-800 mb-2 truncate group-hover:text-[color:var(--theme-color)] transition-colors" title="${a.name}">${a.name}</h3>
+                <h3 class="${nameFontClass} font-black text-slate-800 mb-2 truncate group-hover:text-[color:var(--theme-color)] transition-colors" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</h3>
                 
                 <!-- Date - second line -->
                 <div class="mb-3">
                     <span class="px-2 sm:px-3 py-1 rounded-full text-[10px] font-bold border bg-slate-50 text-slate-500 border-slate-100 group-hover:bg-[color:var(--theme-color)] group-hover:text-white group-hover:border-transparent transition-colors">
-                        ${dateStr || '&mdash;&mdash;&mdash;'}
+                        ${dateStr ? escapeHtml(dateStr) : '&mdash;&mdash;&mdash;'}
                     </span>
                 </div>
                 
                 <div class="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm text-slate-500 font-medium mb-3 sm:mb-4">
                     <span class="hidden sm:flex items-center gap-1">
                         <svg class="w-3 h-3 sm:w-4 sm:h-4 text-slate-400 group-hover:text-[color:var(--theme-color)] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
-                        ${exerciseCount} ${t.exerciseAbbr || 'Ex'}
+                        ${escapeHtml(exerciseCount)} ${escapeHtml(t.exerciseAbbr || 'Ex')}
                     </span>
                     <span class="flex items-center gap-1">
                         <svg class="w-3 h-3 sm:w-4 sm:h-4 text-slate-400 group-hover:text-[color:var(--theme-color)] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                        ${totalPoints} ${t.pointsAbbr || 'pts'}
+                        ${escapeHtml(totalPoints)} ${escapeHtml(t.pointsAbbr || 'pts')}
                     </span>
                 </div>
 
                 <div class="mt-auto w-full py-2 sm:py-2.5 rounded-xl bg-slate-50 text-slate-600 font-bold text-center text-xs sm:text-sm group-hover:bg-[color:var(--theme-color)] group-hover:text-white transition-all duration-300">
-                    ${t.gradeAction || 'Noter'}
+                    ${escapeHtml(t.gradeAction || 'Noter')}
                 </div>
             </div>`;
         }).join('');
@@ -1853,10 +1858,10 @@
                 exFiltersContainer.innerHTML = exercises.map((ex, idx) => {
                     const isActive = exerciseFocusFilter === ex.id;
                     return `
-                        <button onclick="setExerciseFocusFilter('${ex.id}')" 
+                        <button onclick="setExerciseFocusFilter(${escapeJsArg(ex.id)})" 
                             class="shrink-0 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-tight border-2 transition-all
                             ${isActive ? 'bg-amber-100 border-amber-400 text-amber-700 shadow-sm' : 'bg-slate-50 border-slate-100 text-slate-400 hover:bg-white hover:border-slate-200'}">
-                            ${ex.name || (t.exerciseAbbr || 'Ex') + (idx + 1)}
+                            ${escapeHtml(ex.name || (t.exerciseAbbr || 'Ex') + (idx + 1))}
                         </button>
                     `;
                 }).join('');
@@ -1920,12 +1925,12 @@
             
             // Format scores list (show global grade pill if graded via Summary without exercise details)
             const scoresHtml = p.hasGlobalOnly
-                ? `<span class="grade-pill filled font-black text-xs px-2.5 py-1 whitespace-nowrap" dir="ltr" title="${t.globalGrade || 'Note globale'}">${p.globalGrade}${maxAssignmentPts ? ` / ${maxAssignmentPts}` : ''}</span>`
+                ? `<span class="grade-pill filled font-black text-xs px-2.5 py-1 whitespace-nowrap" dir="ltr" title="${escapeHtml(t.globalGrade || 'Note globale')}">${escapeHtml(p.globalGrade)}${maxAssignmentPts ? ` / ${escapeHtml(maxAssignmentPts)}` : ''}</span>`
                 : p.scores.map((score, idx) => {
                     const isFocused = assignment && assignment.exercises[idx]?.id === exerciseFocusFilter;
                     const baseClass = score === '-' ? 'empty' : 'filled';
                     const focusClass = isFocused ? 'ring-2 ring-amber-400 ring-offset-1' : '';
-                    return `<span class="grade-pill ${baseClass} ${focusClass}">${score}</span>`;
+                    return `<span class="grade-pill ${baseClass} ${focusClass}">${escapeHtml(score)}</span>`;
                 }).join('');
 
             const progressText = p.hasGlobalOnly
@@ -1933,15 +1938,15 @@
                 : `${p.count}/${p.total} ${t.graded || 'notés'}`;
 
             return `
-                <div onclick="selectStudentFromCustomList('${s.id}')" 
+                <div onclick="selectStudentFromCustomList(${escapeJsArg(s.id)})" 
                     class="student-item flex items-center justify-between p-3 rounded-2xl cursor-pointer ${isActive ? 'active' : 'bg-white'}">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="status-dot ${p.status} shrink-0"></div>
+                        <div class="status-dot ${escapeHtml(p.status)} shrink-0"></div>
                         <div class="min-w-0">
-                            <p class="font-black text-slate-800 text-sm sm:text-base truncate">${s.name}</p>
+                            <p class="font-black text-slate-800 text-sm sm:text-base truncate">${escapeHtml(s.name)}</p>
                             <div class="flex items-center gap-1.5">
                                 <span class="text-[10px] font-bold ${p.hasGlobalOnly ? 'text-amber-600' : 'text-slate-400'} uppercase tracking-tight">
-                                    ${progressText}
+                                    ${escapeHtml(progressText)}
                                 </span>
                                 ${p.status === 'completed' ? '✅' : ''}
                             </div>

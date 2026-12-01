@@ -1,8 +1,6 @@
 import { supabase, allowCors } from '../_lib/supabase.js';
-import { createClient } from '@supabase/supabase-js';
+import { getJwtSecret } from '../_lib/utils.js';
 import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'default-secret-key-for-students';
 
 async function handler(req, res) {
     if (req.method !== 'GET') {
@@ -23,7 +21,7 @@ async function handler(req, res) {
             return res.status(401).json({ error: 'Non autorisé.' });
         }
 
-        const decoded = jwt.verify(token, JWT_SECRET);
+        const decoded = jwt.verify(token, getJwtSecret());
 
         if (decoded.role !== 'student') {
             return res.status(403).json({ error: 'Accès refusé.' });
@@ -33,7 +31,7 @@ async function handler(req, res) {
         const className = decoded.class_name;
 
         // Check if we need final grades or regular grades
-        const url = new URL(req.url, `http://${req.headers.host}`);
+        const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
         const isFinalGrades = url.searchParams.get('type') === 'final';
         const academicYear = url.searchParams.get('academicYear') || '';
 

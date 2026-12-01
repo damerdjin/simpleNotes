@@ -721,6 +721,7 @@
     <!-- Script Logic -->
     <script type="module">
         import { supabase } from './src/ui/supabase-client.js';
+        import { escapeHtml, escapeJsArg } from './src/ui/sanitize.js';
 
         const ADMIN_EMAIL = 'oudjenaz31@gmail.com';
         let allRequests = [];
@@ -934,7 +935,7 @@
                 renderRequests();
             } catch (err) {
                 console.error(err);
-                requestsContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${err.message}</div>`;
+                requestsContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${escapeHtml(err.message)}</div>`;
             }
         }
 
@@ -1002,15 +1003,15 @@
                             <div class="flex items-center gap-2">
                                 ${badgeHtml}
                                 ${schoolTypeBadge}
-                                <span class="text-xs text-slate-400">${formatDate(req.created_at)}</span>
+                                <span class="text-xs text-slate-400">${escapeHtml(formatDate(req.created_at))}</span>
                             </div>
                             
                             ${isPending ? `
                                 <div class="flex items-center gap-2">
-                                    <button onclick="window.rejectRequest('${req.id}')" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
+                                    <button onclick="window.rejectRequest(${escapeJsArg(req.id)})" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
                                         <i class="fa-solid fa-xmark mr-1"></i>Rejeter
                                     </button>
-                                    <button onclick="window.openApproveModal('${req.id}')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-xs">
+                                    <button onclick="window.openApproveModal(${escapeJsArg(req.id)})" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-xs">
                                         <i class="fa-solid fa-check mr-1"></i>Valider l'accès
                                     </button>
                                 </div>
@@ -1020,32 +1021,32 @@
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Enseignant</span>
-                                <div class="font-bold text-slate-900 text-sm">${req.full_name}</div>
-                                <div class="text-xs text-purple-700 font-semibold mt-0.5">${req.subject || 'Matière non précisée'}</div>
+                                <div class="font-bold text-slate-900 text-sm">${escapeHtml(req.full_name)}</div>
+                                <div class="text-xs text-purple-700 font-semibold mt-0.5">${escapeHtml(req.subject || 'Matière non précisée')}</div>
                             </div>
 
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Coordonnées</span>
                                 <div class="flex items-center gap-2 text-xs text-slate-700 mb-1">
                                     <i class="fa-solid fa-phone text-slate-400 w-3"></i>
-                                    <a href="tel:${req.phone}" class="font-bold text-blue-600 hover:underline">${req.phone || 'Non renseigné'}</a>
+                                    <a href="tel:${escapeHtml(req.phone || '')}" class="font-bold text-blue-600 hover:underline">${escapeHtml(req.phone || 'Non renseigné')}</a>
                                     ${req.phone ? `
-                                        <a href="${getWhatsAppUrl(req.phone, 'Bonjour M./Mme ' + req.full_name)}" target="_blank" class="text-emerald-600 hover:text-emerald-700 ml-1" title="WhatsApp">
+                                        <a href="${escapeHtml(getWhatsAppUrl(req.phone, 'Bonjour M./Mme ' + req.full_name))}" target="_blank" class="text-emerald-600 hover:text-emerald-700 ml-1" title="WhatsApp">
                                             <i class="fa-brands fa-whatsapp text-sm"></i>
                                         </a>
                                     ` : ''}
                                 </div>
                                 <div class="flex items-center gap-2 text-xs text-slate-600">
                                     <i class="fa-solid fa-envelope text-slate-400 w-3"></i>
-                                    <a href="mailto:${req.email}" class="hover:underline truncate">${req.email}</a>
+                                    <a href="mailto:${escapeHtml(req.email || '')}" class="hover:underline truncate">${escapeHtml(req.email)}</a>
                                 </div>
                             </div>
 
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Établissement</span>
-                                <div class="font-bold text-slate-800 text-xs">${req.school_name}</div>
+                                <div class="font-bold text-slate-800 text-xs">${escapeHtml(req.school_name)}</div>
                                 <div class="text-xs text-slate-500 mt-0.5">
-                                    <i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${req.city || ''} (${req.wilaya || ''})
+                                    <i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(req.city || '')} (${escapeHtml(req.wilaya || '')})
                                 </div>
                             </div>
                         </div>
@@ -1059,7 +1060,7 @@
                                 ${req.first_login_at ? `
                                     <span class="bg-emerald-50 text-emerald-800 font-bold px-2.5 py-1 rounded-md border border-emerald-200 inline-flex items-center gap-1.5 w-fit">
                                         <i class="fa-solid fa-circle-check text-emerald-600"></i>
-                                        <span>Première connexion : <strong>${formatDate(req.first_login_at)}</strong></span>
+                                        <span>Première connexion : <strong>${escapeHtml(formatDate(req.first_login_at))}</strong></span>
                                     </span>
                                 ` : `
                                     <span class="bg-amber-50 text-amber-800 font-semibold px-2.5 py-1 rounded-md border border-amber-200 inline-flex items-center gap-1.5 w-fit">
@@ -1072,7 +1073,7 @@
 
                         ${req.message ? `
                             <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg italic">
-                                <span class="font-bold not-italic text-slate-700">Message :</span> "${req.message}"
+                                <span class="font-bold not-italic text-slate-700">Message :</span> "${escapeHtml(req.message)}"
                             </div>
                         ` : ''}
                     </div>
@@ -1101,7 +1102,7 @@
                 renderTeachers();
             } catch (err) {
                 console.error(err);
-                teachersContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${err.message}</div>`;
+                teachersContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${escapeHtml(err.message)}</div>`;
             }
         }
 
@@ -1110,9 +1111,9 @@
             const cities = Array.from(new Set(allTeachers.map(t => t.city).filter(Boolean))).sort();
             const schools = Array.from(new Set(allTeachers.map(t => t.school_name).filter(Boolean))).sort();
 
-            filterTWilaya.innerHTML = '<option value="">Toutes les wilayas</option>' + wilayas.map(w => `<option value="${w}">${w}</option>`).join('');
-            filterTCity.innerHTML = '<option value="">Toutes les communes</option>' + cities.map(c => `<option value="${c}">${c}</option>`).join('');
-            filterTSchool.innerHTML = '<option value="">Tous les établissements</option>' + schools.map(s => `<option value="${s}">${s}</option>`).join('');
+            filterTWilaya.innerHTML = '<option value="">Toutes les wilayas</option>' + wilayas.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
+            filterTCity.innerHTML = '<option value="">Toutes les communes</option>' + cities.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            filterTSchool.innerHTML = '<option value="">Tous les établissements</option>' + schools.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
         }
 
         function updateTeachersKPIs() {
@@ -1163,43 +1164,45 @@
             teachersContainer.innerHTML = filtered.map(t => {
                 const isBlocked = t.is_blocked;
                 const isAdmin = t.email === ADMIN_EMAIL;
+                const displayName = t.full_name || 'Enseignant';
+                const initialChar = (t.full_name || t.email || '?').charAt(0).toUpperCase();
 
                 return `
                     <div class="bg-white rounded-xl border ${isBlocked ? 'border-red-200 bg-red-50/20' : 'border-slate-200'} shadow-xs p-5 transition-all">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-100">
                             <div class="flex items-center gap-3">
                                 <div class="w-10 h-10 rounded-full ${isBlocked ? 'bg-red-100 text-red-600' : 'bg-purple-100 text-purple-700'} font-bold flex items-center justify-center text-sm shrink-0">
-                                    ${(t.full_name || t.email).charAt(0).toUpperCase()}
+                                    ${escapeHtml(initialChar)}
                                 </div>
                                 <div>
                                     <div class="flex items-center gap-2">
-                                        <span class="font-bold text-slate-900 text-sm">${t.full_name || 'Enseignant'}</span>
+                                        <span class="font-bold text-slate-900 text-sm">${escapeHtml(displayName)}</span>
                                         ${isAdmin ? '<span class="bg-purple-100 text-purple-700 text-[10px] font-bold px-1.5 py-0.5 rounded">Super-Admin</span>' : ''}
                                         ${isBlocked ? '<span class="badge-blocked text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-lock mr-1"></i>Bloqué</span>' : '<span class="badge-active text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-circle-check mr-1"></i>Actif</span>'}
                                     </div>
-                                    <div class="text-xs text-slate-500">${t.email}</div>
+                                    <div class="text-xs text-slate-500">${escapeHtml(t.email)}</div>
                                 </div>
                             </div>
 
                             <!-- Actions Support & Modération -->
                             <div class="flex flex-wrap items-center gap-2">
-                                <button onclick="window.openEditTeacherModal('${t.user_id}')" class="px-3 py-1.5 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-bold transition-colors" title="Modifier le nom ou muter d'établissement">
+                                <button onclick="window.openEditTeacherModal(${escapeJsArg(t.user_id)})" class="px-3 py-1.5 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-bold transition-colors" title="Modifier le nom ou muter d'établissement">
                                     <i class="fa-solid fa-user-pen mr-1"></i>Éditer / Mutation
                                 </button>
-                                <button id="btn-reset-pwd-${t.user_id}" onclick="window.sendTeacherPasswordReset('${t.user_id}')" class="px-3 py-1.5 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-bold transition-colors" title="Envoyer un e-mail de réinitialisation de mot de passe">
+                                <button id="btn-reset-pwd-${escapeHtml(t.user_id)}" onclick="window.sendTeacherPasswordReset(${escapeJsArg(t.user_id)})" class="px-3 py-1.5 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-bold transition-colors" title="Envoyer un e-mail de réinitialisation de mot de passe">
                                     <i class="fa-solid fa-key mr-1"></i>Reset MDP
                                 </button>
                                 ${!isAdmin ? `
                                     ${isBlocked ? `
-                                        <button onclick="window.toggleUserBlock('${t.user_id}', false)" class="px-3 py-1.5 rounded-lg border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors">
+                                        <button onclick="window.toggleUserBlock(${escapeJsArg(t.user_id)}, false)" class="px-3 py-1.5 rounded-lg border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors">
                                             <i class="fa-solid fa-unlock mr-1"></i>Débloquer
                                         </button>
                                     ` : `
-                                        <button onclick="window.toggleUserBlock('${t.user_id}', true)" class="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 text-xs font-bold transition-colors">
+                                        <button onclick="window.toggleUserBlock(${escapeJsArg(t.user_id)}, true)" class="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 text-xs font-bold transition-colors">
                                             <i class="fa-solid fa-ban mr-1"></i>Bloquer
                                         </button>
                                     `}
-                                    <button onclick="window.deleteTeacher('${t.user_id}', '${(t.full_name || t.email).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
+                                    <button onclick="window.deleteTeacher(${escapeJsArg(t.user_id)}, ${escapeJsArg(t.full_name || t.email)})" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
                                         <i class="fa-solid fa-trash-can mr-1"></i>Supprimer
                                     </button>
                                 ` : '<span class="text-xs text-slate-400 italic ml-1">Compte principal protégé</span>'}
@@ -1210,24 +1213,24 @@
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Établissement</span>
                                 <div class="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
-                                    <span>${t.school_name}</span>
+                                    <span>${escapeHtml(t.school_name)}</span>
                                     ${t.school_is_blocked ? '<span class="bg-red-50 text-red-700 text-[10px] font-bold px-1.5 py-0.5 rounded border border-red-200"><i class="fa-solid fa-school-circle-xmark mr-1"></i>Lycée bloqué</span>' : ''}
                                 </div>
-                                <div class="text-slate-500 text-[11px] mt-0.5">${t.city || ''} (${t.wilaya || ''})</div>
+                                <div class="text-slate-500 text-[11px] mt-0.5">${escapeHtml(t.city || '')} (${escapeHtml(t.wilaya || '')})</div>
                             </div>
 
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Activité</span>
                                 <div class="text-slate-700 font-semibold">
-                                    <i class="fa-solid fa-users-rectangle text-purple-600 mr-1"></i>${t.classes_count} classe(s) assignée(s)
+                                    <i class="fa-solid fa-users-rectangle text-purple-600 mr-1"></i>${escapeHtml(t.classes_count)} classe(s) assignée(s)
                                 </div>
-                                <div class="text-slate-500 text-[11px] mt-0.5">Inscrit le ${formatDate(t.created_at)}</div>
+                                <div class="text-slate-500 text-[11px] mt-0.5">Inscrit le ${escapeHtml(formatDate(t.created_at))}</div>
                             </div>
 
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Dernière connexion</span>
                                 <div class="text-slate-700 font-medium">
-                                    ${t.last_sign_in_at ? formatDate(t.last_sign_in_at) : '<span class="text-slate-400 italic">Jamais connecté</span>'}
+                                    ${t.last_sign_in_at ? escapeHtml(formatDate(t.last_sign_in_at)) : '<span class="text-slate-400 italic">Jamais connecté</span>'}
                                 </div>
                             </div>
                         </div>
@@ -1583,13 +1586,13 @@
                 renderSchools();
             } catch (err) {
                 console.error(err);
-                schoolsContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${err.message}</div>`;
+                schoolsContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${escapeHtml(err.message)}</div>`;
             }
         }
 
         function populateSchoolFilterDropdowns() {
             const wilayas = Array.from(new Set(allSchools.map(s => s.wilaya_name).filter(Boolean))).sort();
-            filterSWilaya.innerHTML = '<option value="">Toutes les wilayas</option>' + wilayas.map(w => `<option value="${w}">${w}</option>`).join('');
+            filterSWilaya.innerHTML = '<option value="">Toutes les wilayas</option>' + wilayas.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
         }
 
         function updateSchoolsKPIs() {
@@ -1652,26 +1655,26 @@
                                 </div>
                                 <div>
                                     <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="font-bold text-slate-900 text-sm">${s.name}</span>
+                                        <span class="font-bold text-slate-900 text-sm">${escapeHtml(s.name)}</span>
                                         ${isBlocked ? '<span class="badge-blocked text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-ban mr-1"></i>Bloqué</span>' : '<span class="badge-active text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-circle-check mr-1"></i>Actif</span>'}
                                     </div>
                                     <div class="text-xs text-slate-500 mt-0.5">
-                                        <i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${s.commune_name || ''} (${s.wilaya_name || ''})
+                                        <i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${escapeHtml(s.commune_name || '')} (${escapeHtml(s.wilaya_name || '')})
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Actions Code & Bloquer / Débloquer -->
                             <div class="flex items-center gap-2 flex-wrap">
-                                <button onclick="window.openManageCodeModal('${s.school_id}')" class="px-3 py-1.5 rounded-lg border border-purple-300 text-purple-700 hover:bg-purple-50 text-xs font-bold transition-colors">
+                                <button onclick="window.openManageCodeModal(${escapeJsArg(s.school_id)})" class="px-3 py-1.5 rounded-lg border border-purple-300 text-purple-700 hover:bg-purple-50 text-xs font-bold transition-colors">
                                     <i class="fa-solid fa-key mr-1.5"></i>Gérer le code
                                 </button>
                                 ${isBlocked ? `
-                                    <button onclick="window.toggleSchoolBlock('${s.school_id}', false, '${s.name.replace(/'/g, "\\'")}')" class="px-3.5 py-1.5 rounded-lg border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors shadow-xs">
+                                    <button onclick="window.toggleSchoolBlock(${escapeJsArg(s.school_id)}, false, ${escapeJsArg(s.name)})" class="px-3.5 py-1.5 rounded-lg border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors shadow-xs">
                                         <i class="fa-solid fa-unlock mr-1.5"></i>Débloquer
                                     </button>
                                 ` : `
-                                    <button onclick="window.toggleSchoolBlock('${s.school_id}', true, '${s.name.replace(/'/g, "\\'")}')" class="px-3.5 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 text-xs font-bold transition-colors">
+                                    <button onclick="window.toggleSchoolBlock(${escapeJsArg(s.school_id)}, true, ${escapeJsArg(s.name)})" class="px-3.5 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 text-xs font-bold transition-colors">
                                         <i class="fa-solid fa-ban mr-1.5"></i>Bloquer
                                     </button>
                                 `}
@@ -1683,22 +1686,22 @@
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Code d'accès actif</span>
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <div class="font-mono font-bold ${hasCode ? 'text-purple-900 bg-purple-50 border-purple-200' : 'text-slate-500 bg-slate-100 border-slate-200'} border px-2.5 py-1 rounded-md inline-flex items-center gap-2">
-                                        <span>${s.active_code}</span>
+                                        <span>${escapeHtml(s.active_code)}</span>
                                         ${hasCode ? `
-                                            <button onclick="navigator.clipboard.writeText('${s.active_code}'); alert('Code copié !');" class="text-purple-600 hover:text-purple-800 text-[11px]" title="Copier le code">
+                                            <button onclick="navigator.clipboard.writeText(${escapeJsArg(s.active_code)}); alert('Code copié !');" class="text-purple-600 hover:text-purple-800 text-[11px]" title="Copier le code">
                                                 <i class="fa-regular fa-copy"></i>
                                             </button>
                                         ` : ''}
                                     </div>
                                     ${hasCode ? `
                                         <span class="text-[11px] font-bold px-2 py-0.5 rounded ${isQuotaFull ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}" title="Utilisations du code">
-                                            <i class="fa-solid fa-user-plus mr-1"></i>${maxUsesText}
+                                            <i class="fa-solid fa-user-plus mr-1"></i>${escapeHtml(maxUsesText)}
                                         </span>
                                     ` : ''}
                                 </div>
                                 ${hasCode ? `
                                     <div class="text-[11px] mt-1 ${isExpired ? 'text-red-600 font-bold' : 'text-slate-500'}">
-                                        <i class="fa-regular fa-calendar mr-1"></i>${isExpired ? 'Expiré le ' + expDateText : 'Validité : ' + expDateText}
+                                        <i class="fa-regular fa-calendar mr-1"></i>${escapeHtml(isExpired ? 'Expiré le ' + expDateText : 'Validité : ' + expDateText)}
                                     </div>
                                 ` : ''}
                             </div>
@@ -1707,14 +1710,14 @@
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Enseignants inscrits</span>
                                 <div class="text-slate-700 font-bold flex items-center gap-1.5">
                                     <i class="fa-solid fa-users text-purple-600"></i>
-                                    <span>${s.teachers_count} enseignant(s)</span>
+                                    <span>${escapeHtml(s.teachers_count)} enseignant(s)</span>
                                 </div>
                             </div>
 
                             <div>
                                 <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Date d'enregistrement</span>
                                 <div class="text-slate-600 font-medium">
-                                    ${s.created_at ? formatDate(s.created_at) : 'Date inconnue'}
+                                    ${s.created_at ? escapeHtml(formatDate(s.created_at)) : 'Date inconnue'}
                                 </div>
                             </div>
                         </div>
@@ -1722,7 +1725,7 @@
                         ${isBlocked && s.block_reason ? `
                             <div class="mt-3 pt-3 border-t border-red-100 flex items-center gap-2 text-xs text-red-700 bg-red-50/80 p-2.5 rounded-lg">
                                 <i class="fa-solid fa-circle-exclamation shrink-0"></i>
-                                <span><strong>Motif de suspension :</strong> ${s.block_reason}</span>
+                                <span><strong>Motif de suspension :</strong> ${escapeHtml(s.block_reason)}</span>
                             </div>
                         ` : ''}
                     </div>
@@ -1795,7 +1798,7 @@
                     .order('code');
                 if (!error && data && data.length > 0) {
                     csWilaya.innerHTML = '<option value="">-- Choisir une wilaya --</option>' +
-                        data.map(w => `<option value="${w.code || w.id}">${w.code} - ${w.name_fr}</option>`).join('');
+                        data.map(w => `<option value="${escapeHtml(w.code || w.id)}">${escapeHtml(w.code)} - ${escapeHtml(w.name_fr)}</option>`).join('');
                     wilayasLoadedForModal = true;
                 }
             } catch (err) {
@@ -1839,7 +1842,7 @@
                 if (error) throw error;
                 if (communes && communes.length > 0) {
                     csCommune.innerHTML = '<option value="">-- Choisir une commune --</option>' +
-                        communes.map(c => `<option value="${c.id}">${c.code_postal ? c.name_fr + ' (' + c.code_postal + ')' : c.name_fr}</option>`).join('');
+                        communes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.code_postal ? c.name_fr + ' (' + c.code_postal + ')' : c.name_fr)}</option>`).join('');
                     csCommune.disabled = false;
                 } else {
                     csCommune.innerHTML = '<option value="">Aucune commune trouvée</option>';
@@ -1952,7 +1955,7 @@
                     return `
                         <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${c.is_active ? 'bg-purple-50/40' : 'bg-white opacity-70'}">
                             <div class="flex items-center gap-2">
-                                <span class="font-mono font-bold text-slate-900">${c.code}</span>
+                                <span class="font-mono font-bold text-slate-900">${escapeHtml(c.code)}</span>
                                 ${c.is_active
                                     ? '<span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">Actif</span>'
                                     : '<span class="bg-slate-200 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full">Révoqué</span>'
@@ -1960,15 +1963,15 @@
                                 ${isExpired ? '<span class="bg-red-100 text-red-700 text-[10px] font-bold px-2 py-0.5 rounded-full">Expiré</span>' : ''}
                             </div>
                             <div class="flex items-center gap-3 text-[11px] text-slate-500">
-                                <span><i class="fa-solid fa-user-plus mr-1"></i>${usesTxt}</span>
-                                <span><i class="fa-regular fa-calendar mr-1"></i>${expTxt}</span>
-                                <span>Créé le ${formatDate(c.created_at)}</span>
+                                <span><i class="fa-solid fa-user-plus mr-1"></i>${escapeHtml(usesTxt)}</span>
+                                <span><i class="fa-regular fa-calendar mr-1"></i>${escapeHtml(expTxt)}</span>
+                                <span>Créé le ${escapeHtml(formatDate(c.created_at))}</span>
                             </div>
                         </div>
                     `;
                 }).join('');
             } catch (err) {
-                mcHistoryList.innerHTML = `<div class="p-3 text-red-600">Erreur : ${err.message}</div>`;
+                mcHistoryList.innerHTML = `<div class="p-3 text-red-600">Erreur : ${escapeHtml(err.message)}</div>`;
             }
         }
 

@@ -536,6 +536,7 @@
     <script type="module">
         // Import translation functions
         import { t, initLanguage, changeLanguage } from './src/ui/i18n.js';
+        import { escapeHtml, escapeJsArg } from './src/ui/sanitize.js';
 
         let allGrades = [];
         let allFinalGrades = [];
@@ -560,14 +561,21 @@
             try {
                 sessionData = JSON.parse(sessionStr);
             } catch (e) {
+                localStorage.removeItem('student_session');
+                window.location.href = '/login.html';
+                return;
+            }
+
+            if (!sessionData || !sessionData.token) {
+                localStorage.removeItem('student_session');
                 window.location.href = '/login.html';
                 return;
             }
 
             // Display Student Name
             const studentName = document.getElementById('student-name');
-            if (sessionData.info) {
-                studentName.textContent = sessionData.info.name;
+            if (studentName) {
+                studentName.textContent = sessionData.info?.name || '';
             }
 
             document.getElementById('logout-btn').addEventListener('click', async () => {
@@ -738,7 +746,7 @@
                     submitBtn.disabled = true;
 
                     try {
-                        const res = await fetch('/api/student/change-password', {
+                        const { res, data } = await fetchJsonWithTimeout('/api/student/change-password', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -747,13 +755,12 @@
                             body: JSON.stringify({ oldPassword, newPassword })
                         });
 
-                        const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'Erreur');
 
                         pwdSuccess.classList.remove('hidden');
                         setTimeout(() => { pwdModal.classList.add('hidden'); }, 2000);
                     } catch (err) {
-                        pwdError.textContent = err.message;
+                        pwdError.textContent = err.message || 'Erreur lors de la modification du mot de passe.';
                         pwdError.classList.remove('hidden');
                     } finally {
                         submitBtn.textContent = originalText;
@@ -766,13 +773,42 @@
             fetchGrades(sessionData.token);
         });
 
+        async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 45000) {
+            const controller = new AbortController();
+            const timerId = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const res = await fetch(url, { ...options, signal: controller.signal });
+                const text = await res.text();
+                let data = {};
+                if (text) {
+                    try {
+                        data = JSON.parse(text);
+                    } catch (_) {
+                        if (!res.ok) {
+                            throw new Error(`Erreur serveur (${res.status})`);
+                        }
+                        throw new Error('Réponse serveur invalide.');
+                    }
+                }
+                return { res, data };
+            } catch (err) {
+                if (err.name === 'AbortError') {
+                    throw new Error('Le serveur met trop de temps à répondre.');
+                }
+                throw err;
+            } finally {
+                clearTimeout(timerId);
+            }
+        }
+
         async function fetchGrades(token) {
             const loadingState = document.getElementById('loading-state');
             const errorState = document.getElementById('error-state');
             const emptyState = document.getElementById('empty-state');
+            const errorMessageEl = document.getElementById('error-message');
 
             try {
-                const res = await fetch('/api/student/grades', {
+                const { res, data } = await fetchJsonWithTimeout('/api/student/grades', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
 
@@ -782,8 +818,7 @@
                     return;
                 }
 
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error);
+                if (!res.ok) throw new Error(data.error || 'Erreur lors de la récupération des notes.');
 
                 loadingState.classList.add('hidden');
                 if (!data.grades || data.grades.length === 0) {
@@ -832,6 +867,9 @@
                 } catch (finalErr) {}
             } catch (err) {
                 loadingState.classList.add('hidden');
+                if (errorMessageEl && err?.message) {
+                    errorMessageEl.textContent = err.message;
+                }
                 errorState.classList.remove('hidden');
             }
         }
@@ -875,7 +913,7 @@
             const allItem = document.createElement('div');
             allItem.className = 'custom-dropdown-item selected';
             allItem.dataset.subj = 'all';
-            allItem.innerHTML = `<span class="flex-1 truncate">${allLabel}</span>`;
+            allItem.innerHTML = `<span class="flex-1 truncate">${escapeHtml(allLabel)}</span>`;
             allItem.onclick = () => {
                 document.querySelectorAll('.custom-dropdown-item').forEach(i => i.classList.remove('selected'));
                 allItem.classList.add('selected');
@@ -891,7 +929,7 @@
                 const item = document.createElement('div');
                 item.className = 'custom-dropdown-item';
                 item.dataset.subj = id;
-                item.innerHTML = `<span class="flex-1 truncate">${label}</span>`;
+                item.innerHTML = `<span class="flex-1 truncate">${escapeHtml(label)}</span>`;
                 item.onclick = () => {
                     document.querySelectorAll('.custom-dropdown-item').forEach(i => i.classList.remove('selected'));
                     item.classList.add('selected');
@@ -993,17 +1031,17 @@
                     return `
                         <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4 active:scale-[0.98] transition-transform cursor-pointer fade-in-list" 
                              style="animation-delay: ${index * 0.05}s"
-                             onclick="window.openGradeDetails('${grade.id}')">
+                             onclick="window.openGradeDetails(${escapeJsArg(grade.id)})">
                             <div class="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600 font-bold shrink-0 shadow-inner">
-                                ${score}<span class="text-[10px] text-emerald-400">/${max}</span>
+                                ${escapeHtml(score)}<span class="text-[10px] text-emerald-400">/${escapeHtml(max)}</span>
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-2 mb-0.5">
-                                    <span class="text-[10px] font-bold text-purple-600 bg-purple-50 px-1.5 py-0.5 rounded uppercase tracking-wide truncate">${displaySubject}</span>
-                                    <span class="text-[10px] font-medium text-gray-400">${date}</span>
+                                    <span class="text-[10px] font-bold text-purple-600 bg-purple-50 px-1.5 py-0.5 rounded uppercase tracking-wide truncate">${escapeHtml(displaySubject)}</span>
+                                    <span class="text-[10px] font-medium text-gray-400">${escapeHtml(date)}</span>
                                 </div>
-                                <h3 class="text-sm font-bold text-gray-800 truncate">${assignment.title || assignment.name || 'Devoir'}</h3>
-                                <p class="text-[11px] text-gray-500">${type}</p>
+                                <h3 class="text-sm font-bold text-gray-800 truncate">${escapeHtml(assignment.title || assignment.name || 'Devoir')}</h3>
+                                <p class="text-[11px] text-gray-500">${escapeHtml(type)}</p>
                             </div>
                             <div class="text-gray-300">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
@@ -1068,7 +1106,7 @@
                                  </svg>
                              </div>
                              <div>
-                                 <h2 class="text-xs font-black text-white uppercase tracking-wider">${t('finalGradesTitle') || 'Moyennes'} — Trimestre ${tri.replace('T', '')}</h2>
+                                 <h2 class="text-xs font-black text-white uppercase tracking-wider">${escapeHtml(t('finalGradesTitle') || 'Moyennes')} — Trimestre ${escapeHtml(tri.replace('T', ''))}</h2>
                              </div>
                          </div>
                          <div class="divide-y divide-gray-50">
@@ -1094,32 +1132,32 @@
                                          <div class="flex items-center justify-between mb-3">
                                              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
                                                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
-                                                 ${subject}
+                                                 ${escapeHtml(subject)}
                                              </span>
                                          </div>
 
                                          <div class="grid grid-cols-5 gap-1.5 mb-3">
                                              <div class="bg-gray-50 rounded-xl py-2 px-1 text-center">
                                                  <span class="text-[10px] text-gray-500 block font-medium">CC</span>
-                                                 <span class="text-sm font-bold text-gray-800">${cc}</span>
+                                                 <span class="text-sm font-bold text-gray-800">${escapeHtml(cc)}</span>
                                              </div>
                                              <div class="bg-gray-50 rounded-xl py-2 px-1 text-center">
                                                  <span class="text-[10px] text-gray-500 block font-medium">Devoir</span>
-                                                 <span class="text-sm font-bold text-gray-800">${devoir}</span>
+                                                 <span class="text-sm font-bold text-gray-800">${escapeHtml(devoir)}</span>
                                              </div>
                                              ${tp !== null ? `
                                              <div class="bg-gray-50 rounded-xl py-2 px-1 text-center">
                                                  <span class="text-[10px] text-gray-500 block font-medium">TP</span>
-                                                 <span class="text-sm font-bold text-gray-800">${tp}</span>
+                                                 <span class="text-sm font-bold text-gray-800">${escapeHtml(tp)}</span>
                                              </div>
                                              ` : '<div class="col-span-1"></div>'}
                                              <div class="bg-gray-50 rounded-xl py-2 px-1 text-center">
                                                  <span class="text-[10px] text-gray-500 block font-medium">Comp</span>
-                                                 <span class="text-sm font-bold text-gray-800">${comp}</span>
+                                                 <span class="text-sm font-bold text-gray-800">${escapeHtml(comp)}</span>
                                              </div>
                                              <div class="bg-gradient-to-br from-emerald-50 to-green-50 rounded-xl py-2 px-1 text-center ring-1 ring-emerald-200">
                                                  <span class="text-[10px] text-emerald-600 block font-bold">Moy</span>
-                                                 <span class="text-base font-extrabold text-emerald-700">${moyenne}</span>
+                                                 <span class="text-base font-extrabold text-emerald-700">${escapeHtml(moyenne)}</span>
                                              </div>
                                          </div>
 
@@ -1130,7 +1168,7 @@
                                                  <svg class="w-4 h-4 text-amber-400 mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 100-2 1 1 0 000 2zm7-1a1 1 0 11-2 0 1 1 0 012 0zm-7.536 5.879a1 1 0 001.415 0 3 3 0 014.242 0 1 1 0 001.415-1.415 5 5 0 00-7.072 0 1 1 0 000 1.415z"></path></svg>
                                                  <div>
                                                      <span class="text-[11px] font-bold text-gray-500 block" data-translate="observationLabel">Observation</span>
-                                                     <p class="text-sm text-gray-700">${obs}</p>
+                                                     <p class="text-sm text-gray-700">${escapeHtml(obs)}</p>
                                                  </div>
                                              </div>
                                              ` : ''}
@@ -1139,7 +1177,7 @@
                                                  <svg class="w-4 h-4 text-blue-400 mt-0.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path></svg>
                                                  <div>
                                                      <span class="text-[11px] font-bold text-gray-500 block" data-translate="adviceLabel">Conseil</span>
-                                                     <p class="text-sm text-gray-700">${advice}</p>
+                                                     <p class="text-sm text-gray-700">${escapeHtml(advice)}</p>
                                                  </div>
                                              </div>
                                              ` : ''}
@@ -1365,7 +1403,7 @@
 
             // Score
             if (grade.score_final !== null && grade.score_final !== undefined) {
-                document.getElementById('detail-score').innerHTML = `${grade.score_final}<span class="text-xl text-emerald-500 font-bold">/${grade.score_max || 20}</span>`;
+                document.getElementById('detail-score').innerHTML = `${escapeHtml(grade.score_final)}<span class="text-xl text-emerald-500 font-bold">/${escapeHtml(grade.score_max || 20)}</span>`;
             } else {
                 document.getElementById('detail-score').textContent = t('notGraded');
             }

@@ -1,10 +1,8 @@
 import { supabase, allowCors } from '../_lib/supabase.js';
-import { createClient } from '@supabase/supabase-js';
+import { getJwtSecret, parseJsonBody } from '../_lib/utils.js';
 import jwt from 'jsonwebtoken';
 import cookie from 'cookie';
 import bcrypt from 'bcryptjs';
-
-const JWT_SECRET = process.env.JWT_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'default-secret-key-for-students';
 
 async function handler(req, res) {
     console.log('[API Student Login] Requête reçue');
@@ -13,13 +11,11 @@ async function handler(req, res) {
     }
 
     try {
-        const { nin, password } = req.body;
+        const { nin, password } = parseJsonBody(req);
 
         if (!nin || !password) {
             return res.status(400).json({ error: 'NIN et mot de passe requis.' });
         }
-
-        console.log(`[Student Login] Tentative connexion pour NIN: ${nin}`);
 
         // Recherche de l'élève via la fonction RPC sécurisée (qui bypass le RLS)
         const { data: students, error } = await supabase
@@ -56,8 +52,6 @@ async function handler(req, res) {
             const day = password.substring(6, 8);
             const formattedBirthdate = `${day}/${month}/${year}`;
 
-            console.log(`[Student Login] Date de naissance en base: ${student.birthdate}`);
-
             isAuthenticated = student.birthdate === formattedBirthdate;
 
             if (!isAuthenticated && student.birthdate) {
@@ -68,7 +62,6 @@ async function handler(req, res) {
                     const dbYear = parts[2];
                     const normalizedDbDate = `${dbDay}/${dbMonth}/${dbYear}`;
                     isAuthenticated = normalizedDbDate === formattedBirthdate;
-                    console.log(`[Student Login] Comparaison normalisée: Base(${normalizedDbDate}) vs Saisi(${formattedBirthdate}) -> Match: ${isAuthenticated}`);
                 }
             }
 
@@ -91,7 +84,7 @@ async function handler(req, res) {
                 name: `${student.last_name} ${student.first_name}`,
                 class_name: student.class_name
             },
-            JWT_SECRET,
+            getJwtSecret(),
             { expiresIn: '30d' }
         );
 

@@ -1,4 +1,6 @@
 
+import { escapeHtml, escapeJsArg } from './sanitize.js';
+
 (function () {
     // Helper to access globals
     const getData = () => window.data;
@@ -114,31 +116,31 @@
         const gradesSelect = document.getElementById('select-class-grades');
         if (gradesSelect) {
             const currentValue = gradesSelect.value;
-            gradesSelect.innerHTML = '<option value="">-- ' + t.selectClass + ' --</option>' +
-                classes.map(c => `<option value="${c}" ${c === currentValue ? 'selected' : ''}>${c}</option>`).join('');
+            gradesSelect.innerHTML = '<option value="">-- ' + escapeHtml(t.selectClass) + ' --</option>' +
+                classes.map(c => `<option value="${escapeHtml(c)}" ${c === currentValue ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
         }
 
         // For summary tab
         const summarySelect = document.getElementById('select-class-summary');
         if (summarySelect) {
             const currentValue = summarySelect.value;
-            summarySelect.innerHTML = '<option value="">-- ' + t.selectClass + ' --</option>' +
-                classes.map(c => `<option value="${c}" ${c === currentValue ? 'selected' : ''}>${c}</option>`).join('');
+            summarySelect.innerHTML = '<option value="">-- ' + escapeHtml(t.selectClass) + ' --</option>' +
+                classes.map(c => `<option value="${escapeHtml(c)}" ${c === currentValue ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
         }
 
         // For assignment modal
         const assignmentSelect = document.getElementById('assignment-class');
         if (assignmentSelect) {
             const currentValue = assignmentSelect.value;
-            assignmentSelect.innerHTML = `<option value="">${t.selectClass}</option>` +
-                classes.map(c => `<option value="${c}" ${c === currentValue ? 'selected' : ''}>${c}</option>`).join('');
+            assignmentSelect.innerHTML = `<option value="">${escapeHtml(t.selectClass)}</option>` +
+                classes.map(c => `<option value="${escapeHtml(c)}" ${c === currentValue ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
         }
 
         const filterStudentsSelect = document.getElementById('filter-class-students');
         if (filterStudentsSelect) {
             const currentValue = filterStudentsSelect.value || studentsUiState.selectedClass || '';
-            filterStudentsSelect.innerHTML = '<option value="">' + (t.allClasses || '-- Toutes les classes --') + '</option>' +
-                classes.map(c => `<option value="${c}" ${c === currentValue ? 'selected' : ''}>${c}</option>`).join('');
+            filterStudentsSelect.innerHTML = '<option value="">' + escapeHtml(t.allClasses || '-- Toutes les classes --') + '</option>' +
+                classes.map(c => `<option value="${escapeHtml(c)}" ${c === currentValue ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
             studentsUiState.selectedClass = filterStudentsSelect.value;
         }
     };
@@ -151,8 +153,8 @@
         const filterSelect = document.getElementById('filter-class-assignments');
         if (filterSelect) {
             const currentValue = filterSelect.value;
-            filterSelect.innerHTML = '<option value="">-- ' + (t.allClasses || 'Toutes les classes') + ' --</option>' +
-                classes.map(c => `<option value="${c}" ${c === currentValue ? 'selected' : ''}>${c}</option>`).join('');
+            filterSelect.innerHTML = '<option value="">-- ' + escapeHtml(t.allClasses || 'Toutes les classes') + ' --</option>' +
+                classes.map(c => `<option value="${escapeHtml(c)}" ${c === currentValue ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
         }
     };
 
@@ -241,7 +243,7 @@
                 else if (count <= 10) countTextDesktop = `${count} طلاب`;
                 else countTextDesktop = `${count} طالباً`;
             }
-            const countLabel = `<span class="sm:hidden font-black text-xs">${count}</span><span class="hidden sm:inline">${countTextDesktop}</span>`;
+            const countLabel = `<span class="sm:hidden font-black text-xs">${escapeHtml(count)}</span><span class="hidden sm:inline">${escapeHtml(countTextDesktop)}</span>`;
 
             const originClass = isAr ? 'origin-right' : 'origin-left';
             
@@ -262,12 +264,12 @@
             const flexRowFix = 'display: flex !important; flex-direction: row !important;';
 
             return `
-                <div onclick="setStudentsSelectedClass('${c}')" 
+                <div onclick="setStudentsSelectedClass(${escapeJsArg(c)})" 
                     class="class-card-modern group relative bg-white p-3 sm:p-6 rounded-2xl sm:rounded-[2rem] border-2 transition-all duration-500 cursor-pointer overflow-hidden flex flex-col h-full hover:-translate-y-2"
-                    style="--card-color: ${color}; --card-color-alpha: ${colorAlpha};">
+                    style="--card-color: ${escapeHtml(color)}; --card-color-alpha: ${escapeHtml(colorAlpha)};">
                     
                     <!-- Decorative background blob -->
-                    <div class="absolute -start-8 -top-8 w-32 h-32 rounded-full opacity-[0.03] group-hover:opacity-[0.08] transition-all duration-700 group-hover:scale-150" style="background: ${color}"></div>
+                    <div class="absolute -start-8 -top-8 w-32 h-32 rounded-full opacity-[0.03] group-hover:opacity-[0.08] transition-all duration-700 group-hover:scale-150" style="background: ${escapeHtml(color)}"></div>
                     
                     <div class="relative z-10 flex flex-col h-full" style="${flexColFix}">
                         <div class="flex items-start justify-between mb-2 sm:mb-6" style="${flexRowFix}">
@@ -277,20 +279,20 @@
                                 </span>
                                 <!-- Année scolaire (PC uniquement) -->
                                 <span class="hidden sm:inline-flex items-center px-3 py-1 bg-blue-50/50 text-blue-600/70 rounded-full text-[10px] font-bold border border-blue-100/30 group-hover:bg-white/20 group-hover:text-white group-hover:border-transparent transition-all duration-300">
-                                    ${globalAcademicYear}
+                                    ${escapeHtml(globalAcademicYear)}
                                 </span>
                             </div>
                             
                             <div class="flex items-center" style="${flexRowFix}">
                                 <div class="level-badge w-7 h-7 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center text-xs sm:text-lg font-black text-white transform group-hover:rotate-6 transition-all duration-500 shadow-sm">
-                                    ${levelIcon}
+                                    ${escapeHtml(levelIcon)}
                                 </div>
                             </div>
                         </div>
                         
                         <div class="flex-grow flex flex-col justify-center py-1 sm:py-4" style="${flexColFix}">
-                            <h3 class="card-title-hover ${titleClass} text-slate-800 transition-colors duration-300 line-clamp-3 sm:line-clamp-2 break-words" style="word-break: break-word;" title="${c}">
-                                ${cleanClassName(c)}
+                            <h3 class="card-title-hover ${titleClass} text-slate-800 transition-colors duration-300 line-clamp-3 sm:line-clamp-2 break-words" style="word-break: break-word;" title="${escapeHtml(c)}">
+                                ${escapeHtml(cleanClassName(c))}
                             </h3>
                         </div>
 
@@ -306,9 +308,9 @@
                                 </span>
                             </div>
 
-                            <button onclick="event.stopPropagation(); deleteClassSafely('${c}')" 
+                            <button onclick="event.stopPropagation(); deleteClassSafely(${escapeJsArg(c)})" 
                                 class="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all duration-300 z-20"
-                                title="${t.delete}">
+                                title="${escapeHtml(t.delete)}">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                             </button>
                         </div>
@@ -394,7 +396,7 @@
                      const archivedStudentsCount = allStudents.length - activeStudentsCount;
                      
                      const t = getTranslations()[getLang()];
-                     let countLabel = `${activeStudentsCount} ${t.studentsCountLabel || 'élèves'}`;
+                     let countLabel = escapeHtml(`${activeStudentsCount} ${t.studentsCountLabel || 'élèves'}`);
                      if (getLang() === 'ar') {
                          if (activeStudentsCount === 0) countLabel = 'لا يوجد طلاب';
                          else if (activeStudentsCount === 1) countLabel = 'طالب واحد';
@@ -406,7 +408,7 @@
                      // Add the archived mention in the title if there are any
                      if (archivedStudentsCount > 0) {
                          const archivedMention = (t.archivedCount || '(dont ${count} archivés)').replace('${count}', archivedStudentsCount);
-                         countLabel += ` <span class="text-amber-500 lowercase font-medium ml-1">${archivedMention}</span>`;
+                         countLabel += ` <span class="text-amber-500 lowercase font-medium ml-1">${escapeHtml(archivedMention)}</span>`;
                      }
 
                      statsEl.innerHTML = countLabel;
@@ -663,16 +665,16 @@
                 return `
                     <div class="p-4 rounded-2xl border-2 ${isJoined ? 'border-slate-100 bg-slate-50 opacity-75' : 'border-slate-100 hover:border-blue-200 hover:bg-blue-50/30'} transition-all group flex items-center justify-between" style="${flexRowFix}">
                         <div class="flex items-center gap-3 flex-1 min-w-0 pr-2" style="${flexRowFix}">
-                            <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-white font-black text-lg shadow-sm" style="background-color: ${color}">
-                                ${levelIcon}
+                            <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-white font-black text-lg shadow-sm" style="background-color: ${escapeHtml(color)}">
+                                ${escapeHtml(levelIcon)}
                             </div>
-                            <span class="font-bold text-slate-700 ${fontSizeClass} truncate block w-full" title="${className}">${cleanedName}</span>
+                            <span class="font-bold text-slate-700 ${fontSizeClass} truncate block w-full" title="${escapeHtml(className)}">${escapeHtml(cleanedName)}</span>
                         </div>
                         <div class="shrink-0 flex items-center" style="${flexRowFix}">
                             ${isJoined ? `
-                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-slate-200 px-2 py-1 rounded-lg">${t.alreadyJoined}</span>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-slate-200 px-2 py-1 rounded-lg">${escapeHtml(t.alreadyJoined)}</span>
                             ` : `
-                                <button onclick="joinClass('${className}')" class="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-md shadow-blue-500/20 transition-all hover:scale-110 active:scale-90">
+                                <button onclick="joinClass(${escapeJsArg(className)})" class="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-md shadow-blue-500/20 transition-all hover:scale-110 active:scale-90">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                                 </button>
                             `}
@@ -681,7 +683,7 @@
                 `;
             }).join('');
         } catch (err) {
-            container.innerHTML = `<p class="col-span-full text-center text-red-500 py-8">${t.errorLoadingData || 'Erreur lors du chargement'}</p>`;
+            container.innerHTML = `<p class="col-span-full text-center text-red-500 py-8">${escapeHtml(t.errorLoadingData || 'Erreur lors du chargement')}</p>`;
         }
     };
 
@@ -849,7 +851,7 @@
             window.getClasses().then(async classes => {
                 let html = `<option value="">-- ${t.classNameOption || '--'} --</option>`;
                 classes.forEach(c => {
-                    html += `<option value="${c}">${c}</option>`;
+                    html += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`;
                 });
                 html += `<option value="__new__" class="font-bold text-blue-600">+ ${t.newClass}</option>`;
                 classSelect.innerHTML = html;
@@ -1433,51 +1435,51 @@
                 <div class="absolute inset-0 bg-slate-50/0 group-hover:bg-slate-50/30 transition-colors pointer-events-none"></div>
                 
                 <!-- Badge officiel (Icône seule sans le fond) -->
-                ${s.isOfficial ? `<div class="absolute top-2 ${getLang() === 'ar' ? 'left-2' : 'right-2'} z-20 text-sm opacity-40 select-none pb-1" title="${t.official || 'Officiel'}">
+                ${s.isOfficial ? `<div class="absolute top-2 ${getLang() === 'ar' ? 'left-2' : 'right-2'} z-20 text-sm opacity-40 select-none pb-1" title="${escapeHtml(t.official || 'Officiel')}">
                     🔒
                 </div>` : ''}
 
                 <!-- Ligne 1: Nom -->
-                <div class="student-name ${nameSizeClass} font-bold text-slate-700 z-10 h-9 sm:h-10 flex items-center justify-center text-center break-words" style="word-break: break-word;" title="${displayName}">
-                    ${displayName}
+                <div class="student-name ${nameSizeClass} font-bold text-slate-700 z-10 h-9 sm:h-10 flex items-center justify-center text-center break-words" style="word-break: break-word;" title="${escapeHtml(displayName)}">
+                    ${escapeHtml(displayName)}
                 </div>
 
                 <!-- Ligne 2: Meta (NIN sur mobile, DOB + NIN sur PC) -->
                 <div class="student-meta flex flex-col items-center justify-center gap-1 z-10">
                     <!-- Mobile View: Just NIN (Centered) -->
                     <div class="sm:hidden flex items-center justify-center w-full">
-                        <span class="inline-flex items-center px-2 py-0.5 bg-slate-50 text-slate-500 rounded ${ninSizeClass} font-bold border border-slate-100">${ninDisplay}</span>
+                        <span class="inline-flex items-center px-2 py-0.5 bg-slate-50 text-slate-500 rounded ${ninSizeClass} font-bold border border-slate-100">${escapeHtml(ninDisplay)}</span>
                     </div>
                     
                     <!-- Desktop View: DOB + NIN (Two lines) -->
                     <div class="hidden sm:flex flex-col items-center gap-1 w-full translate-y-1">
-                        ${birthDate ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50/30 text-blue-500 rounded text-[10px] font-bold border border-blue-100/30 tracking-tight">🎂 ${birthDate}</span>` : ''}
-                        <span class="inline-flex items-center px-2 py-0.5 bg-slate-50 text-slate-400 rounded text-[10px] font-bold border border-transparent tracking-tighter opacity-80">${ninDisplay}</span>
+                        ${birthDate ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50/30 text-blue-500 rounded text-[10px] font-bold border border-blue-100/30 tracking-tight">🎂 ${escapeHtml(birthDate)}</span>` : ''}
+                        <span class="inline-flex items-center px-2 py-0.5 bg-slate-50 text-slate-400 rounded text-[10px] font-bold border border-transparent tracking-tighter opacity-80">${escapeHtml(ninDisplay)}</span>
                     </div>
                 </div>
 
                 <!-- Ligne 3: Actions (En bas) -->
                 <div class="flex items-center justify-between gap-1 mt-auto pt-1 z-10 border-t border-slate-50/50">
                     <!-- Bouton Notes (Compact) -->
-                    <button onclick="viewStudentGrades('${s.id}')" 
+                    <button onclick="viewStudentGrades(${escapeJsArg(s.id)})" 
                         class="inline-flex items-center justify-center p-1.5 sm:py-1.5 sm:px-3 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold transition-all border border-blue-100"
-                        title="${t.viewGradesShort || 'Notes'}">
+                        title="${escapeHtml(t.viewGradesShort || 'Notes')}">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                        <span class="hidden sm:inline ms-1.5 leading-none">${t.viewGradesShort || 'Notes'}</span>
+                        <span class="hidden sm:inline ms-1.5 leading-none">${escapeHtml(t.viewGradesShort || 'Notes')}</span>
                     </button>
                     
                     <div class="flex items-center gap-1">
                         <!-- Bouton Modifier -->
-                        <button onclick="${s.isOfficial ? '': `openStudentModal('${s.id}')`}" 
+                        <button onclick="${s.isOfficial ? '': `openStudentModal(${escapeJsArg(s.id)})`}" 
                             class="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center bg-slate-50 ${s.isOfficial ? 'text-slate-300 cursor-not-allowed' : 'text-slate-400 hover:text-blue-600 hover:bg-white'} rounded-lg ${s.isOfficial ? '' : 'active:scale-90'} transition-all border border-slate-100"
-                            title="${t.edit}">
+                            title="${escapeHtml(t.edit)}">
                             <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                         </button>
 
                         <!-- Bouton Supprimer -->
-                        <button onclick="${s.isOfficial ? '': `deleteStudent('${s.id}')`}" 
+                        <button onclick="${s.isOfficial ? '': `deleteStudent(${escapeJsArg(s.id)})`}" 
                             class="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center bg-slate-50 ${s.isOfficial ? 'text-slate-300 cursor-not-allowed' : 'text-slate-400 hover:text-red-600 hover:bg-white'} rounded-lg ${s.isOfficial ? '' : 'active:scale-90'} transition-all border border-slate-100"
-                            title="${t.delete}">
+                            title="${escapeHtml(t.delete)}">
                             <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                         </button>
                     </div>

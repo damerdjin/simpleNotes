@@ -1,8 +1,7 @@
 import { supabase, allowCors } from '../_lib/supabase.js';
+import { getJwtSecret, parseJsonBody } from '../_lib/utils.js';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-
-const JWT_SECRET = process.env.JWT_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'default-secret-key-for-students';
 
 async function handler(req, res) {
     if (req.method !== 'POST') {
@@ -24,9 +23,10 @@ async function handler(req, res) {
             return res.status(401).json({ error: 'Non autorisé.' });
         }
 
+        const jwtSecret = getJwtSecret();
         let decoded;
         try {
-            decoded = jwt.verify(token, JWT_SECRET);
+            decoded = jwt.verify(token, jwtSecret);
         } catch (err) {
             return res.status(401).json({ error: 'Session expirée ou invalide.' });
         }
@@ -36,7 +36,7 @@ async function handler(req, res) {
         }
 
         const studentId = decoded.id;
-        const { oldPassword, newPassword } = req.body;
+        const { oldPassword, newPassword } = parseJsonBody(req);
 
         if (!oldPassword || !newPassword) {
             return res.status(400).json({ error: 'L\'ancien et le nouveau mot de passe sont requis.' });

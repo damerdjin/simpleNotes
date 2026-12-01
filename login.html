@@ -236,6 +236,54 @@
             }
         });
 
+        async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 45000) {
+            const controller = new AbortController();
+            const timerId = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const res = await fetch(url, { ...options, signal: controller.signal });
+                const text = await res.text();
+                let data = {};
+                if (text) {
+                    try {
+                        data = JSON.parse(text);
+                    } catch (_) {
+                        if (!res.ok) {
+                            throw new Error(`Erreur serveur (${res.status})`);
+                        }
+                        throw new Error('Réponse serveur invalide.');
+                    }
+                }
+                return { res, data };
+            } catch (err) {
+                if (err.name === 'AbortError') {
+                    throw new Error('Le serveur met trop de temps à répondre. Veuillez réessayer.');
+                }
+                throw err;
+            } finally {
+                clearTimeout(timerId);
+            }
+        }
+
+        function resetTeacherSubmitBtn() {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('bg-green-500');
+            submitBtn.classList.add('bg-blue-500', 'hover:bg-blue-700');
+            submitBtn.textContent = t('loginButton') || 'Se connecter';
+        }
+
+        function resetStudentSubmitBtn() {
+            studentSubmitBtn.disabled = false;
+            studentSubmitBtn.classList.remove('bg-green-500');
+            studentSubmitBtn.classList.add('bg-emerald-500', 'hover:bg-emerald-700');
+            const label = t('studentSubmitButton');
+            studentSubmitBtn.textContent = (label && label !== 'studentSubmitButton') ? label : 'Accéder à mes notes';
+        }
+
+        window.addEventListener('pageshow', () => {
+            resetTeacherSubmitBtn();
+            resetStudentSubmitBtn();
+        });
+
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             errorDiv.classList.add('hidden');
@@ -251,6 +299,7 @@
 
             const email = document.getElementById('email').value;
             const password = document.getElementById('password').value;
+            let didRedirect = false;
 
             try {
                 await login(email, password);
@@ -264,10 +313,11 @@
                     </svg>
                     ${t('loginSuccess')}
                 </span>`;
+                didRedirect = true;
                 
                 setTimeout(() => {
                     // Show splash screen just before redirect for seamless transition
-                    document.getElementById('splash-screen').classList.add('show');
+                    document.getElementById('splash-screen')?.classList.add('show');
                     setTimeout(() => {
                         window.location.href = '/index.html';
                     }, 300);
@@ -275,10 +325,10 @@
             } catch (err) {
                 errorDiv.textContent = err.message;
                 errorDiv.classList.remove('hidden');
-                submitBtn.disabled = false;
-                submitBtn.classList.remove('bg-green-500');
-                submitBtn.classList.add('bg-blue-500', 'hover:bg-blue-700');
-                submitBtn.textContent = t('loginButton');
+            } finally {
+                if (!didRedirect) {
+                    resetTeacherSubmitBtn();
+                }
             }
         });
 
@@ -296,17 +346,16 @@
                 Chargement...
             </span>`;
 
-            const nin = document.getElementById('student-nin').value;
+            const nin = document.getElementById('student-nin').value.trim();
             const password = document.getElementById('student-password').value;
+            let didRedirect = false;
 
             try {
-                const res = await fetch('/api/student/login', {
+                const { res, data } = await fetchJsonWithTimeout('/api/student/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ nin, password })
                 });
-
-                const data = await res.json();
 
                 if (!res.ok) {
                     throw new Error(data.error || 'Erreur de connexion');
@@ -327,20 +376,21 @@
                     </svg>
                     Connexion réussie
                 </span>`;
+                didRedirect = true;
                 
                 setTimeout(() => {
-                    document.getElementById('splash-screen').classList.add('show');
+                    document.getElementById('splash-screen')?.classList.add('show');
                     setTimeout(() => {
                         window.location.href = '/student-dashboard.html';
                     }, 300);
                 }, 600);
             } catch (err) {
-                errorDiv.textContent = err.message;
+                errorDiv.textContent = err.message || 'Erreur de connexion';
                 errorDiv.classList.remove('hidden');
-                studentSubmitBtn.disabled = false;
-                studentSubmitBtn.classList.remove('bg-green-500');
-                studentSubmitBtn.classList.add('bg-emerald-500', 'hover:bg-emerald-700');
-                studentSubmitBtn.textContent = 'Accéder à mes notes';
+            } finally {
+                if (!didRedirect) {
+                    resetStudentSubmitBtn();
+                }
             }
         });
     </script>
