@@ -55,11 +55,40 @@ async function handler(req, res) {
         }
 
         const student = students[0];
+
+        // Fallback multi-années si la migration 007 n'est pas encore appliquée :
+        // vérifier s'il existe un mot de passe personnalisé sur une autre année du même élève.
+        let effectiveCustomPassword = student.custom_password;
+        let siblingMeta = null;
+        const { data: currentRow } = await supabase
+            .from('students')
+            .select('nin, school_id')
+            .eq('id', studentId)
+            .maybeSingle();
+
+        if (currentRow && currentRow.nin && currentRow.nin.trim() !== '' && currentRow.school_id) {
+            siblingMeta = { nin: currentRow.nin.trim(), school_id: currentRow.school_id };
+            if (!effectiveCustomPassword) {
+                const { data: pwdRow } = await supabase
+                    .from('students')
+                    .select('custom_password')
+                    .eq('nin', siblingMeta.nin)
+                    .eq('school_id', siblingMeta.school_id)
+                    .not('custom_password', 'is', null)
+                    .order('academic_year', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+                if (pwdRow?.custom_password) {
+                    effectiveCustomPassword = pwdRow.custom_password;
+                }
+            }
+        }
+
         let isOldPasswordValid = false;
 
         // 3. Vérifier l'ancien mot de passe
-        if (student.custom_password) {
-            isOldPasswordValid = await bcrypt.compare(oldPassword, student.custom_password);
+        if (effectiveCustomPassword) {
+            isOldPasswordValid = await bcrypt.compare(oldPassword, effectiveCustomPassword);
         } else {
             // S'il n'avait pas de mot de passe personnalisé, on vérifie avec la date de naissance (AAAAMMJJ)
             if (oldPassword.length === 8 && !isNaN(Number(oldPassword))) {
@@ -100,6 +129,15 @@ async function handler(req, res) {
         if (updateError) {
             console.error('[Change Password] Update error:', updateError);
             return res.status(500).json({ error: 'Erreur lors de la mise à jour du mot de passe.' });
+        }
+
+        // Synchroniser également les autres fiches annuelles du même élève/établissement
+        if (siblingMeta) {
+            await supabase
+                .from('students')
+                .update({ custom_password: hashedNewPassword, updated_at: new Date().toISOString() })
+                .eq('nin', siblingMeta.nin)
+                .eq('school_id', siblingMeta.school_id);
         }
 
         return res.status(200).json({ success: true, message: 'Mot de passe modifié avec succès.' });

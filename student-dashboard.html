@@ -74,6 +74,11 @@
         input[id="tri-2"]:checked ~ .segmented-indicator { transform: translateX(200%); }
         input[id="tri-3"]:checked ~ .segmented-indicator { transform: translateX(300%); }
 
+        body[dir="rtl"] input[id="tri-all"]:checked ~ .segmented-indicator { transform: translateX(0); }
+        body[dir="rtl"] input[id="tri-1"]:checked ~ .segmented-indicator { transform: translateX(-100%); }
+        body[dir="rtl"] input[id="tri-2"]:checked ~ .segmented-indicator { transform: translateX(-200%); }
+        body[dir="rtl"] input[id="tri-3"]:checked ~ .segmented-indicator { transform: translateX(-300%); }
+
         /* Custom Dropdown (Matières) */
         .custom-dropdown-container {
             position: relative;
@@ -207,9 +212,12 @@
 
     <!-- Header -->
     <header class="bg-emerald-600 text-white p-4 shadow-md sticky top-0 z-10 flex justify-between items-center">
-        <div>
-            <h1 class="text-xl font-bold" data-translate="studentSpaceTitle">Espace Élève</h1>
-            <p class="text-sm text-emerald-100" id="student-name" data-translate="loading">Chargement...</p>
+        <div class="min-w-0">
+            <h1 class="text-xl font-bold leading-tight" data-translate="studentSpaceTitle">Espace Élève</h1>
+            <div class="flex items-center gap-2 mt-0.5 min-w-0">
+                <p class="text-sm text-emerald-100 truncate" id="student-name" data-translate="loading">Chargement...</p>
+                <span id="header-context-badge" class="hidden shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white backdrop-blur-sm"></span>
+            </div>
         </div>
         <div class="flex items-center gap-2">
             <!-- Language Selector -->
@@ -244,7 +252,48 @@
     <main class="p-4 max-w-lg mx-auto pb-24">
 
         <!-- 1. FILTERS & NAVIGATION -->
-        <div class="mb-6 space-y-5">
+        <div class="mb-5 space-y-3.5">
+            <!-- Academic Year Mobile Selector Card -->
+            <button type="button" id="academic-year-selector-btn"
+                class="w-full bg-white border border-gray-200/80 rounded-2xl px-4 py-3 shadow-sm flex items-center justify-between gap-3 text-start transition-all active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="year-selector-icon-box" class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400" data-translate="academicYear">Année Scolaire</span>
+                        <div class="flex items-center gap-2 flex-wrap mt-0.5">
+                            <span id="selected-year-label" class="text-sm font-extrabold text-gray-800">--/----</span>
+                            <span id="selected-year-status-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+                            <span id="selected-class-badge" class="hidden text-[11px] font-semibold text-gray-500 truncate"></span>
+                        </div>
+                    </div>
+                </div>
+                <div id="year-selector-chevron-wrap" class="hidden items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1.5 rounded-xl shrink-0">
+                    <span data-translate="changeYearAction">Changer</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+            </button>
+
+            <!-- Archive Mode Context Banner -->
+            <div id="archive-mode-banner" class="hidden bg-indigo-50 border border-indigo-100 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
+                    </svg>
+                    <p class="text-xs font-semibold text-indigo-800 truncate" data-translate="viewingArchiveBanner">Vous consultez une année précédente</p>
+                </div>
+                <button type="button" id="btn-back-current-year"
+                    class="hidden shrink-0 text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-95 px-2.5 py-1 rounded-xl transition"
+                    data-translate="backToCurrentYear">
+                    Revenir à l'année en cours
+                </button>
+            </div>
+
             <!-- Segmented Control for Trimesters -->
             <div class="segmented-control" id="trimester-segmented">
                 <input type="radio" name="trimester" id="tri-all" value="all" checked>
@@ -274,6 +323,38 @@
                     <!-- Options injected via JS -->
                 </div>
             </div>
+        </div>
+
+        <!-- Shared Status States (visible across Synthèse & Historique) -->
+        <!-- Loading State -->
+        <div id="loading-state" class="flex flex-col items-center justify-center py-12">
+            <div class="loader mb-3"></div>
+            <p class="text-gray-500 text-sm" data-translate="loadingGrades">Récupération de vos notes...</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="error-state" class="hidden flex flex-col items-center justify-center py-12">
+            <div class="w-16 h-16 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mb-3">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            </div>
+            <p class="text-gray-800 font-bold" data-translate="errorTitle">Oups !</p>
+            <p class="text-gray-400 text-xs text-center px-6 mt-1" id="error-message">Une erreur est survenue lors de la récupération des notes.</p>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden flex flex-col items-center justify-center py-12 text-center">
+            <div class="w-20 h-20 bg-white border border-gray-100 shadow-sm rounded-3xl flex items-center justify-center mb-4">
+                <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012-2"></path></svg>
+            </div>
+            <p id="empty-state-title" class="text-gray-800 font-bold" data-translate="emptyTitle">Aucune note trouvée</p>
+            <p id="empty-state-subtitle" class="text-gray-400 text-xs mt-1 px-4" data-translate="emptySubtitle">Sélectionnez un autre trimestre, matière ou année.</p>
+            <button type="button" id="empty-switch-year-btn"
+                class="hidden mt-4 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition inline-flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span id="empty-switch-year-label">Voir l'année précédente</span>
+            </button>
         </div>
 
         <!-- VUE 1 : DASHBOARD (Synthèse) -->
@@ -352,46 +433,23 @@
             </div>
 
             <!-- 5. HISTORIQUE DES NOTES -->
-        <div class="mb-8">
-            <div class="flex items-center gap-2 mb-4 px-1">
-                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-sm">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                    </svg>
+            <div class="mb-8">
+                <div class="flex items-center gap-2 mb-4 px-1">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-sm">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                    </div>
+                    <div class="flex-1">
+                        <h2 class="text-lg font-bold text-gray-800" data-translate="historyTitle">Historique des notes</h2>
+                        <p class="text-xs text-gray-400" data-translate="historySubtitle">Du plus récent au plus ancien</p>
+                    </div>
+                    <span id="grades-count-badge" class="text-xs font-bold text-gray-500 bg-gray-100 px-3 py-1 rounded-full">0</span>
                 </div>
-                <div class="flex-1">
-                    <h2 class="text-lg font-bold text-gray-800" data-translate="historyTitle">Historique des notes</h2>
-                    <p class="text-xs text-gray-400" data-translate="historySubtitle">Du plus récent au plus ancien</p>
-                </div>
-                <span id="grades-count-badge" class="text-xs font-bold text-gray-500 bg-gray-100 px-3 py-1 rounded-full">0</span>
-            </div>
 
-            <!-- Loading State -->
-            <div id="loading-state" class="flex flex-col items-center justify-center py-10">
-                <div class="loader mb-3"></div>
-                <p class="text-gray-500 text-sm" data-translate="loadingGrades">Récupération de vos notes...</p>
+                <!-- List -->
+                <div id="grades-list-history" class="space-y-3 pb-8"></div>
             </div>
-
-            <!-- Error State -->
-            <div id="error-state" class="hidden flex flex-col items-center justify-center py-10">
-                <div class="w-16 h-16 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mb-3">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                </div>
-                <p class="text-gray-800 font-bold" data-translate="errorTitle">Oups !</p>
-                <p class="text-gray-400 text-xs text-center px-6 mt-1" id="error-message">Une erreur est survenue lors de la récupération des notes.</p>
-            </div>
-
-            <!-- Empty State -->
-            <div id="empty-state" class="hidden flex flex-col items-center justify-center py-12">
-                <div class="w-20 h-20 bg-gray-50 rounded-3xl flex items-center justify-center mb-4">
-                    <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012-2"></path></svg>
-                </div>
-                <p class="text-gray-800 font-bold" data-translate="emptyTitle">Aucune note trouvée</p>
-                <p class="text-gray-400 text-xs mt-1" data-translate="emptySubtitle">Sélectionnez un autre trimestre ou matière.</p>
-            </div>
-
-            <!-- List -->
-            <div id="grades-list-history" class="space-y-3 pb-8"></div>
         </div>
 
     </main>
@@ -403,13 +461,13 @@
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
                 </svg>
-                <span class="text-[10px] font-bold">Synthèse</span>
+                <span class="text-[10px] font-bold" data-translate="navSynthesis">Synthèse</span>
             </button>
             <button class="nav-tab flex flex-col items-center justify-center w-full py-3 gap-1 text-gray-400 hover:text-emerald-500 transition-colors" data-target="view-history">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012-2M9 5l2 2m0 0l2-2m-2 2V5"></path>
                 </svg>
-                <span class="text-[10px] font-bold">Historique</span>
+                <span class="text-[10px] font-bold" data-translate="navHistory">Historique</span>
             </button>
         </div>
     </nav>
@@ -533,6 +591,33 @@
         </div>
     </div>
 
+    <!-- Modal Sélecteur d'Année Scolaire (Mobile Bottom Sheet) -->
+    <div id="year-selector-modal"
+        class="fixed inset-0 bg-black/60 z-[60] hidden opacity-0 transition-opacity duration-300 flex flex-col justify-end">
+        <div id="year-selector-content"
+            class="bg-white rounded-t-3xl w-full translate-y-full transition-transform duration-300 max-h-[80vh] flex flex-col">
+            <!-- Handle indicator -->
+            <div class="w-full flex justify-center pt-4 pb-2 cursor-pointer shrink-0" id="close-year-handle">
+                <div class="w-12 h-1.5 bg-gray-300 rounded-full"></div>
+            </div>
+
+            <div class="px-6 pt-1 pb-6 pb-safe max-w-lg mx-auto w-full flex flex-col min-h-0">
+                <div class="mb-4 shrink-0">
+                    <h3 class="text-lg font-extrabold text-gray-800" data-translate="selectAcademicYearTitle">Choisir l'année scolaire</h3>
+                    <p class="text-xs text-gray-400 mt-0.5" data-translate="selectAcademicYearHint">Consultez vos notes et moyennes par année</p>
+                </div>
+
+                <div id="year-options-list" class="space-y-2.5 overflow-y-auto pr-1 pb-2">
+                    <!-- Year items injected safely via JS -->
+                </div>
+
+                <button type="button" id="close-year-btn"
+                    class="mt-4 w-full py-3.5 bg-gray-100 font-bold text-gray-700 rounded-xl hover:bg-gray-200 transition focus:outline-none shrink-0"
+                    data-translate="close">Fermer</button>
+            </div>
+        </div>
+    </div>
+
     <script type="module">
         // Import translation functions
         import { t, initLanguage, changeLanguage } from './src/ui/i18n.js';
@@ -540,10 +625,14 @@
 
         let allGrades = [];
         let allFinalGrades = [];
+        let availableYears = [];
+        let currentAcademicYear = '';
+        let currentClassName = '';
         let currentTrimester = 'all';
         let currentSubject = 'all';
         let currentType = 'all';
         let currentView = 'dashboard'; // 'dashboard' or 'history'
+        let disclaimerAccepted = false;
         let progressionChart = null; // Renamed for clarity
         let sessionData = null;
 
@@ -586,6 +675,7 @@
 
             // Init Bottom Sheet Modal Events
             initBottomSheet();
+            initYearSelector();
 
             // Disclaimer acceptance logic
             const btnAccept = document.getElementById('btn-accept-disclaimer');
@@ -594,6 +684,7 @@
 
             if (btnAccept) {
                 btnAccept.addEventListener('click', () => {
+                    disclaimerAccepted = true;
                     disclaimerContainer.classList.add('opacity-50', 'scale-95', 'pointer-events-none');
                     btnAccept.classList.add('hidden');
                     finalGradesList.classList.remove('hidden');
@@ -698,6 +789,9 @@
                     const newLang = e.target.value;
                     changeLanguage(newLang);
                     document.documentElement.lang = newLang;
+                    renderYearSelectorUI();
+                    populateFilters();
+                    renderFilteredView();
                 });
             }
 
@@ -801,70 +895,338 @@
             }
         }
 
-        async function fetchGrades(token) {
+        function getActiveYearMeta() {
+            return availableYears.find(y => y.year === currentAcademicYear) || null;
+        }
+
+        function renderYearSelectorUI() {
+            const yearLabelEl = document.getElementById('selected-year-label');
+            const statusBadgeEl = document.getElementById('selected-year-status-badge');
+            const classBadgeEl = document.getElementById('selected-class-badge');
+            const iconBoxEl = document.getElementById('year-selector-icon-box');
+            const chevronWrapEl = document.getElementById('year-selector-chevron-wrap');
+            const selectorBtn = document.getElementById('academic-year-selector-btn');
+            const headerBadgeEl = document.getElementById('header-context-badge');
+            const archiveBanner = document.getElementById('archive-mode-banner');
+            const backCurrentBtn = document.getElementById('btn-back-current-year');
+
+            const yearText = currentAcademicYear || sessionData?.info?.academicYear || '--/----';
+            const classText = currentClassName || sessionData?.info?.className || '';
+            const activeMeta = getActiveYearMeta();
+            const isCurrent = activeMeta ? activeMeta.isCurrent : true;
+            const hasMultipleYears = availableYears.length > 1;
+            const hasCurrentYearAvailable = availableYears.some(y => y.isCurrent);
+
+            if (yearLabelEl) yearLabelEl.textContent = yearText;
+
+            if (statusBadgeEl) {
+                statusBadgeEl.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-700', 'bg-indigo-100', 'text-indigo-700');
+                if (isCurrent) {
+                    statusBadgeEl.textContent = t('yearCurrent') || 'Année en cours';
+                    statusBadgeEl.classList.add('bg-emerald-100', 'text-emerald-700');
+                } else {
+                    statusBadgeEl.textContent = t('yearArchive') || 'Archive';
+                    statusBadgeEl.classList.add('bg-indigo-100', 'text-indigo-700');
+                }
+            }
+
+            if (classBadgeEl) {
+                if (classText) {
+                    classBadgeEl.textContent = `• ${classText}`;
+                    classBadgeEl.classList.remove('hidden');
+                } else {
+                    classBadgeEl.classList.add('hidden');
+                }
+            }
+
+            if (iconBoxEl) {
+                iconBoxEl.classList.toggle('bg-emerald-50', isCurrent);
+                iconBoxEl.classList.toggle('text-emerald-600', isCurrent);
+                iconBoxEl.classList.toggle('bg-indigo-50', !isCurrent);
+                iconBoxEl.classList.toggle('text-indigo-600', !isCurrent);
+            }
+
+            if (chevronWrapEl) {
+                chevronWrapEl.classList.toggle('hidden', !hasMultipleYears);
+                chevronWrapEl.classList.toggle('flex', hasMultipleYears);
+                chevronWrapEl.classList.toggle('text-emerald-600', isCurrent);
+                chevronWrapEl.classList.toggle('bg-emerald-50', isCurrent);
+                chevronWrapEl.classList.toggle('text-indigo-600', !isCurrent);
+                chevronWrapEl.classList.toggle('bg-indigo-50', !isCurrent);
+            }
+
+            if (selectorBtn) {
+                selectorBtn.classList.toggle('cursor-pointer', hasMultipleYears);
+                selectorBtn.classList.toggle('cursor-default', !hasMultipleYears);
+                selectorBtn.disabled = !hasMultipleYears;
+            }
+
+            if (headerBadgeEl) {
+                if (yearText && yearText !== '--/----') {
+                    headerBadgeEl.textContent = classText ? `${yearText} • ${classText}` : yearText;
+                    headerBadgeEl.classList.remove('hidden');
+                } else {
+                    headerBadgeEl.classList.add('hidden');
+                }
+            }
+
+            if (archiveBanner) {
+                archiveBanner.classList.toggle('hidden', isCurrent);
+            }
+            if (backCurrentBtn) {
+                backCurrentBtn.classList.toggle('hidden', isCurrent || !hasCurrentYearAvailable);
+            }
+        }
+
+        function renderYearOptionsModal() {
+            const listEl = document.getElementById('year-options-list');
+            if (!listEl) return;
+
+            listEl.innerHTML = '';
+            availableYears.forEach((item) => {
+                const isSelected = item.year === currentAcademicYear;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+
+                let cardClasses = 'w-full p-4 rounded-2xl border-2 transition-all flex items-center justify-between gap-3 text-start active:scale-[0.98] ';
+                if (isSelected) {
+                    cardClasses += item.isCurrent
+                        ? 'border-emerald-500 bg-emerald-50/70'
+                        : 'border-indigo-500 bg-indigo-50/70';
+                } else {
+                    cardClasses += 'border-gray-100 bg-gray-50/70 hover:bg-gray-100/80';
+                }
+                btn.className = cardClasses;
+
+                const statusText = item.isCurrent ? (t('yearCurrent') || 'Année en cours') : (t('yearArchive') || 'Archive');
+                const statusClass = item.isCurrent ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700';
+                const classLabel = t('classLabel') || 'Classe';
+                const classPart = item.className ? `${classLabel} : ${item.className}` : '';
+                const countWord = item.gradesCount === 1 ? (t('gradesCount') || 'note') : (t('gradesCountPlural') || 'notes');
+                const countPart = `${item.gradesCount ?? 0} ${countWord}`;
+                const metaLine = classPart ? `${classPart} • ${countPart}` : countPart;
+
+                const checkIconColor = item.isCurrent ? 'text-emerald-600' : 'text-indigo-600';
+
+                btn.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-base font-extrabold text-gray-800">${escapeHtml(item.year)}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${statusClass}">${escapeHtml(statusText)}</span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1 truncate">${escapeHtml(metaLine)}</p>
+                    </div>
+                    <div class="shrink-0">
+                        ${isSelected ? `
+                            <div class="w-7 h-7 rounded-full bg-white shadow-sm flex items-center justify-center ${checkIconColor}">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                            </div>
+                        ` : `
+                            <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                            </svg>
+                        `}
+                    </div>
+                `;
+
+                btn.addEventListener('click', () => {
+                    closeYearSelector();
+                    if (item.year !== currentAcademicYear) {
+                        selectAcademicYear(item.year);
+                    }
+                });
+
+                listEl.appendChild(btn);
+            });
+        }
+
+        function openYearSelector() {
+            if (availableYears.length <= 1) return;
+            renderYearOptionsModal();
+            const modal = document.getElementById('year-selector-modal');
+            const content = document.getElementById('year-selector-content');
+            if (!modal || !content) return;
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('translate-y-full');
+            }, 10);
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeYearSelector() {
+            const modal = document.getElementById('year-selector-modal');
+            const content = document.getElementById('year-selector-content');
+            if (!modal || !content) return;
+
+            modal.classList.add('opacity-0');
+            content.classList.add('translate-y-full');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                document.body.style.overflow = '';
+            }, 300);
+        }
+
+        function selectAcademicYear(targetYear) {
+            if (!targetYear || !sessionData?.token) return;
+            currentAcademicYear = targetYear;
+            const matched = availableYears.find(y => y.year === targetYear);
+            if (matched) currentClassName = matched.className || '';
+            currentSubject = 'all';
+            const subjLabel = document.getElementById('subject-dropdown-label');
+            if (subjLabel) subjLabel.textContent = t('subjectAll') || 'Toutes les matières';
+            renderYearSelectorUI();
+            fetchGrades(sessionData.token, targetYear);
+        }
+
+        function initYearSelector() {
+            const selectorBtn = document.getElementById('academic-year-selector-btn');
+            const backCurrentBtn = document.getElementById('btn-back-current-year');
+            const emptySwitchBtn = document.getElementById('empty-switch-year-btn');
+            const yearModal = document.getElementById('year-selector-modal');
+            const yearContent = document.getElementById('year-selector-content');
+
+            if (selectorBtn) {
+                selectorBtn.addEventListener('click', openYearSelector);
+            }
+            if (backCurrentBtn) {
+                backCurrentBtn.addEventListener('click', () => {
+                    const currentEntry = availableYears.find(y => y.isCurrent);
+                    if (currentEntry) selectAcademicYear(currentEntry.year);
+                });
+            }
+            if (emptySwitchBtn) {
+                emptySwitchBtn.addEventListener('click', () => {
+                    const targetYear = emptySwitchBtn.dataset.targetYear;
+                    if (targetYear) selectAcademicYear(targetYear);
+                });
+            }
+
+            document.getElementById('close-year-btn')?.addEventListener('click', closeYearSelector);
+            document.getElementById('close-year-handle')?.addEventListener('click', closeYearSelector);
+            attachBottomSheetBehavior(yearModal, yearContent, closeYearSelector);
+        }
+
+        async function fetchGrades(token, requestedYear = '') {
             const loadingState = document.getElementById('loading-state');
             const errorState = document.getElementById('error-state');
             const emptyState = document.getElementById('empty-state');
             const errorMessageEl = document.getElementById('error-message');
+            const viewDashboardEl = document.getElementById('view-dashboard');
+            const viewHistoryEl = document.getElementById('view-history');
+
+            loadingState.classList.remove('hidden');
+            errorState.classList.add('hidden');
+            emptyState.classList.add('hidden');
+            if (viewDashboardEl) viewDashboardEl.classList.add('hidden');
+            if (viewHistoryEl) viewHistoryEl.classList.add('hidden');
 
             try {
-                const { res, data } = await fetchJsonWithTimeout('/api/student/grades', {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
+                const regularUrl = requestedYear
+                    ? `/api/student/grades?academicYear=${encodeURIComponent(requestedYear)}`
+                    : '/api/student/grades';
 
-                if (res.status === 401 || res.status === 403) {
-                    localStorage.removeItem('student_session');
-                    window.location.href = '/login.html';
-                    return;
+                let data;
+                let finalData = null;
+
+                if (requestedYear) {
+                    const [regResult, finResult] = await Promise.all([
+                        fetchJsonWithTimeout(regularUrl, { headers: { 'Authorization': `Bearer ${token}` } }),
+                        fetchJsonWithTimeout(`/api/student/grades?type=final&academicYear=${encodeURIComponent(requestedYear)}`, {
+                            headers: { 'Authorization': `Bearer ${token}` }
+                        }).catch(() => null)
+                    ]);
+
+                    if (regResult.res.status === 401 || regResult.res.status === 403) {
+                        localStorage.removeItem('student_session');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!regResult.res.ok) throw new Error(regResult.data.error || 'Erreur lors de la récupération des notes.');
+                    data = regResult.data;
+                    if (finResult && finResult.res.ok) finalData = finResult.data;
+                } else {
+                    const regResult = await fetchJsonWithTimeout(regularUrl, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (regResult.res.status === 401 || regResult.res.status === 403) {
+                        localStorage.removeItem('student_session');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!regResult.res.ok) throw new Error(regResult.data.error || 'Erreur lors de la récupération des notes.');
+                    data = regResult.data;
                 }
 
-                if (!res.ok) throw new Error(data.error || 'Erreur lors de la récupération des notes.');
+                if (Array.isArray(data.availableYears) && data.availableYears.length > 0) {
+                    availableYears = data.availableYears;
+                }
+                if (data.activeYear) {
+                    currentAcademicYear = data.activeYear;
+                } else if (!currentAcademicYear) {
+                    currentAcademicYear = sessionData?.info?.academicYear || '';
+                }
+                currentClassName = data.activeClassName || getActiveYearMeta()?.className || sessionData?.info?.className || '';
+                renderYearSelectorUI();
+
+                // Si chargement initial (requestedYear vide), charger les moyennes finales de l'activeYear résolu
+                if (!requestedYear && currentAcademicYear) {
+                    try {
+                        const finResult = await fetchJsonWithTimeout(
+                            `/api/student/grades?type=final&academicYear=${encodeURIComponent(currentAcademicYear)}`,
+                            { headers: { 'Authorization': `Bearer ${token}` } }
+                        );
+                        if (finResult.res.ok) finalData = finResult.data;
+                    } catch (_) {}
+                }
 
                 loadingState.classList.add('hidden');
-                if (!data.grades || data.grades.length === 0) {
-                    emptyState.classList.remove('hidden');
-                    return;
-                }
+                if (viewDashboardEl && currentView === 'dashboard') viewDashboardEl.classList.remove('hidden');
+                if (viewHistoryEl && currentView === 'history') viewHistoryEl.classList.remove('hidden');
 
-                allGrades = data.grades.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+                allGrades = (data.grades || []).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+                allFinalGrades = (finalData && Array.isArray(finalData.finalGrades)) ? finalData.finalGrades : [];
 
                 populateFilters();
 
-                // Sélection automatique du trimestre actuel
-                const now = new Date();
-                const month = now.getMonth() + 1;
+                // Synchroniser l'état du disclaimer si déjà accepté dans cette session
+                const disclaimerContainer = document.getElementById('disclaimer-container');
+                const btnAccept = document.getElementById('btn-accept-disclaimer');
+                const finalGradesList = document.getElementById('final-grades-list');
+                if (disclaimerAccepted && disclaimerContainer && finalGradesList) {
+                    disclaimerContainer.classList.add('hidden');
+                    if (btnAccept) btnAccept.classList.add('hidden');
+                    finalGradesList.classList.remove('hidden');
+                    finalGradesList.classList.add('opacity-100');
+                }
+
+                // Sélection automatique du trimestre :
+                // - Année en cours : trimestre calendaire s'il a des notes/moyennes, sinon "all"
+                // - Année archivée : "all" par défaut pour afficher toute l'année
+                const activeMeta = getActiveYearMeta();
                 let defaultTri = 'all';
-                if (month >= 9 && month <= 12) defaultTri = '1';
-                else if (month >= 1 && month <= 3) defaultTri = '2';
-                else if (month >= 4 && month <= 6) defaultTri = '3';
+                if (!activeMeta || activeMeta.isCurrent) {
+                    const now = new Date();
+                    const month = now.getMonth() + 1;
+                    if (month >= 9 && month <= 12) defaultTri = '1';
+                    else if (month >= 1 && month <= 3) defaultTri = '2';
+                    else if (month >= 4 && month <= 6) defaultTri = '3';
 
-                // Vérifier si ce trimestre a des notes, sinon "all"
-                const hasNotesInTri = allGrades.some(g => (g.assignments.trimester || '').toString().replace('T', '') == defaultTri);
-                if (!hasNotesInTri) defaultTri = 'all';
+                    const hasNotesInTri =
+                        allGrades.some(g => (g.assignments?.trimester || '').toString().replace('T', '') == defaultTri) ||
+                        allFinalGrades.some(f => (f.trimester || '').toString().replace('T', '') == defaultTri);
+                    if (!hasNotesInTri) defaultTri = 'all';
+                }
 
+                currentTrimester = defaultTri;
                 const targetRadio = document.querySelector(`input[name="trimester"][value="${defaultTri}"]`);
                 if (targetRadio) {
                     targetRadio.checked = true;
-                    targetRadio.dispatchEvent(new Event('change'));
-                } else {
-                    renderFilteredView();
                 }
-
-                // Fetch final grades
-                try {
-                    const academicYear = (sessionData?.info?.academicYear) || '';
-                    const finalRes = await fetch(`/api/student/grades?type=final&academicYear=${encodeURIComponent(academicYear)}`, {
-                        headers: { 'Authorization': `Bearer ${token}` }
-                    });
-
-                    if (finalRes.ok) {
-                        const finalData = await finalRes.json();
-                        if (finalData.finalGrades && finalData.finalGrades.length > 0) {
-                            allFinalGrades = finalData.finalGrades;
-                            renderFilteredView(); // Re-render everything with new data
-                        }
-                    }
-                } catch (finalErr) {}
+                renderFilteredView();
             } catch (err) {
                 loadingState.classList.add('hidden');
                 if (errorMessageEl && err?.message) {
@@ -878,18 +1240,26 @@
             const subjects = new Map();
             allGrades.forEach(g => {
                 if (g.assignments.subject) {
-                    const subjId = g.assignments.subject;
-                    let label = subjId;
-                    if (window.subjects) {
-                        const sObj = window.subjects.find(s => s.id === subjId);
-                        if (sObj) {
-                            const currentLang = localStorage.getItem('corrections-language') || 'fr';
-                            label = sObj[currentLang] || sObj.fr;
-                        }
-                    }
-                    subjects.set(subjId, label);
+                    subjects.set(g.assignments.subject, g.assignments.subject);
                 }
             });
+            allFinalGrades.forEach(f => {
+                if (f.subject) {
+                    subjects.set(f.subject, f.subject);
+                }
+            });
+
+            for (const subjId of subjects.keys()) {
+                let label = subjId;
+                if (window.subjects) {
+                    const sObj = window.subjects.find(s => s.id === subjId);
+                    if (sObj) {
+                        const currentLang = localStorage.getItem('corrections-language') || 'fr';
+                        label = sObj[currentLang] || sObj.fr;
+                    }
+                }
+                subjects.set(subjId, label);
+            }
 
             const menuContainer = document.getElementById('subject-dropdown-menu');
             const labelElement = document.getElementById('subject-dropdown-label');
@@ -899,6 +1269,9 @@
 
             // Define the "All" option label
             const allLabel = t('subjectAll') || "Toutes les matières";
+            if (currentSubject === 'all') {
+                labelElement.textContent = allLabel;
+            }
 
             // Helper to close menu
             const closeMenu = () => {
@@ -911,11 +1284,11 @@
 
             // Add "All" option
             const allItem = document.createElement('div');
-            allItem.className = 'custom-dropdown-item selected';
+            allItem.className = `custom-dropdown-item${currentSubject === 'all' ? ' selected' : ''}`;
             allItem.dataset.subj = 'all';
             allItem.innerHTML = `<span class="flex-1 truncate">${escapeHtml(allLabel)}</span>`;
             allItem.onclick = () => {
-                document.querySelectorAll('.custom-dropdown-item').forEach(i => i.classList.remove('selected'));
+                menuContainer.querySelectorAll('.custom-dropdown-item').forEach(i => i.classList.remove('selected'));
                 allItem.classList.add('selected');
                 labelElement.textContent = allLabel;
                 currentSubject = 'all';
@@ -927,11 +1300,11 @@
             // Sort subjects and create items
             Array.from(subjects.entries()).sort((a, b) => a[1].localeCompare(b[1])).forEach(([id, label]) => {
                 const item = document.createElement('div');
-                item.className = 'custom-dropdown-item';
+                item.className = `custom-dropdown-item${currentSubject === id ? ' selected' : ''}`;
                 item.dataset.subj = id;
                 item.innerHTML = `<span class="flex-1 truncate">${escapeHtml(label)}</span>`;
                 item.onclick = () => {
-                    document.querySelectorAll('.custom-dropdown-item').forEach(i => i.classList.remove('selected'));
+                    menuContainer.querySelectorAll('.custom-dropdown-item').forEach(i => i.classList.remove('selected'));
                     item.classList.add('selected');
                     labelElement.textContent = label;
                     currentSubject = id;
@@ -992,17 +1365,48 @@
             const gradesListDashboard = document.getElementById('grades-list-dashboard');
             const gradesListHistory = document.getElementById('grades-list-history');
             const emptyState = document.getElementById('empty-state');
+            const emptyTitleEl = document.getElementById('empty-state-title');
+            const emptySubtitleEl = document.getElementById('empty-state-subtitle');
+            const emptySwitchBtn = document.getElementById('empty-switch-year-btn');
+            const emptySwitchLabel = document.getElementById('empty-switch-year-label');
             const dashboardTeaser = document.getElementById('dashboard-grades-teaser');
+
+            const isYearCompletelyEmpty = allGrades.length === 0 && allFinalGrades.length === 0;
+            const showEmptyState = filteredGrades.length === 0 && (currentView === 'history' || filteredFinals.length === 0);
 
             if (filteredGrades.length === 0) {
                 if (gradesListDashboard) gradesListDashboard.innerHTML = '';
                 if (gradesListHistory) gradesListHistory.innerHTML = '';
-                emptyState.classList.remove('hidden');
                 if (dashboardTeaser) dashboardTeaser.classList.add('hidden');
+
+                if (showEmptyState && emptyState) {
+                    if (isYearCompletelyEmpty) {
+                        if (emptyTitleEl) emptyTitleEl.textContent = t('noGradesAvailable') || 'Aucune note disponible';
+                        if (emptySubtitleEl) emptySubtitleEl.textContent = t('noGradesForYear') || 'Aucune note publiée pour cette année scolaire.';
+                        const fallbackYear = availableYears.find(y => y.year !== currentAcademicYear && y.gradesCount > 0);
+                        if (fallbackYear && emptySwitchBtn && emptySwitchLabel) {
+                            const countWord = fallbackYear.gradesCount === 1 ? (t('gradesCount') || 'note') : (t('gradesCountPlural') || 'notes');
+                            const actionLabel = t('viewPreviousYearAction') || "Voir l'année précédente";
+                            emptySwitchLabel.textContent = `${actionLabel} : ${fallbackYear.year} (${fallbackYear.gradesCount} ${countWord})`;
+                            emptySwitchBtn.dataset.targetYear = fallbackYear.year;
+                            emptySwitchBtn.classList.remove('hidden');
+                        } else if (emptySwitchBtn) {
+                            emptySwitchBtn.classList.add('hidden');
+                        }
+                    } else {
+                        if (emptyTitleEl) emptyTitleEl.textContent = t('emptyTitle') || 'Aucune note trouvée';
+                        if (emptySubtitleEl) emptySubtitleEl.textContent = t('emptySubtitle') || 'Sélectionnez un autre trimestre, matière ou année.';
+                        if (emptySwitchBtn) emptySwitchBtn.classList.add('hidden');
+                    }
+                    emptyState.classList.remove('hidden');
+                } else if (emptyState) {
+                    emptyState.classList.add('hidden');
+                }
                 return;
             }
 
-            emptyState.classList.add('hidden');
+            if (emptyState) emptyState.classList.add('hidden');
+            if (emptySwitchBtn) emptySwitchBtn.classList.add('hidden');
             if (dashboardTeaser) dashboardTeaser.classList.remove('hidden');
 
             // Sort to ensure chronological (recent first)
@@ -1223,7 +1627,12 @@
             }
 
             // Filtrer les données globales
-            let filteredFinals = allFinalGrades.filter(f => currentTrimester === 'all' || f.trimester == currentTrimester);
+            let filteredFinals = allFinalGrades.filter(f => {
+                const tri = (f.trimester || '').toString().replace('T', '');
+                const matchTri = currentTrimester === 'all' || tri == currentTrimester;
+                const matchSubj = currentSubject === 'all' || f.subject === currentSubject;
+                return matchTri && matchSubj;
+            });
             
             // Point 1: Si pas de moyennes pour ce trimestre, on cache
             if (filteredFinals.length === 0) {
@@ -1369,7 +1778,7 @@
                         // Vibrate if supported
                         if (navigator.vibrate) navigator.vibrate(50);
                         if (sessionData && sessionData.token) {
-                            fetchGrades(sessionData.token);
+                            fetchGrades(sessionData.token, currentAcademicYear);
                         }
                     }
                 }
@@ -1461,25 +1870,30 @@
             }, 300);
         }
 
-        function initBottomSheet() {
-            document.getElementById('close-details-btn').addEventListener('click', closeGradeDetails);
-            document.getElementById('close-details-handle').addEventListener('click', closeGradeDetails);
-            detailsModal.addEventListener('click', (e) => {
-                if (e.target === detailsModal) closeGradeDetails();
+        function attachBottomSheetBehavior(modalEl, contentEl, closeFn) {
+            if (!modalEl || !contentEl) return;
+            modalEl.addEventListener('click', (e) => {
+                if (e.target === modalEl) closeFn();
             });
 
-            // Touch swipe down to close
             let touchStartY = 0;
-            detailsContent.addEventListener('touchstart', e => {
+            contentEl.addEventListener('touchstart', e => {
                 touchStartY = e.changedTouches[0].screenY;
             }, { passive: true });
 
-            detailsContent.addEventListener('touchmove', e => {
+            contentEl.addEventListener('touchmove', e => {
                 const currentY = e.changedTouches[0].screenY;
-                if (currentY > touchStartY + 50) {
-                    closeGradeDetails();
+                const scrollable = contentEl.querySelector('.overflow-y-auto');
+                if (currentY > touchStartY + 50 && (!scrollable || scrollable.scrollTop <= 0)) {
+                    closeFn();
                 }
             }, { passive: true });
+        }
+
+        function initBottomSheet() {
+            document.getElementById('close-details-btn').addEventListener('click', closeGradeDetails);
+            document.getElementById('close-details-handle').addEventListener('click', closeGradeDetails);
+            attachBottomSheetBehavior(detailsModal, detailsContent, closeGradeDetails);
         }
     </script>
 </body>

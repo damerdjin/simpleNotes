@@ -31,7 +31,34 @@ async function handler(req, res) {
             return res.status(401).json({ error: 'Identifiants incorrects.' });
         }
 
-        const student = students[0];
+        let student = students[0];
+
+        // Résolution multi-années : privilégier la fiche de l'année scolaire la plus récente
+        // et hériter d'un mot de passe personnalisé défini sur une année précédente du même établissement.
+        if (student.school_id) {
+            const { data: allYearRows, error: yearRowsErr } = await supabase
+                .from('students')
+                .select('id, first_name, last_name, class_name, academic_year, birthdate, school_id, custom_password, status, created_at')
+                .eq('nin', String(nin).trim())
+                .eq('school_id', student.school_id)
+                .order('academic_year', { ascending: false })
+                .order('created_at', { ascending: false });
+
+            if (!yearRowsErr && allYearRows && allYearRows.length > 0) {
+                const sorted = [...allYearRows].sort((a, b) => {
+                    const yCmp = String(b.academic_year || '').localeCompare(String(a.academic_year || ''));
+                    if (yCmp !== 0) return yCmp;
+                    const aActive = a.status === 'active' ? 1 : 0;
+                    const bActive = b.status === 'active' ? 1 : 0;
+                    if (bActive !== aActive) return bActive - aActive;
+                    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+                });
+                const latest = sorted[0];
+                const inheritedPwd = latest.custom_password || sorted.find(r => r.custom_password)?.custom_password || null;
+                student = { ...latest, custom_password: inheritedPwd };
+            }
+        }
+
         let isAuthenticated = false;
 
         // Si l'élève a défini un mot de passe personnalisé

@@ -33,13 +33,13 @@ async function handler(req, res) {
         // Check if we need final grades or regular grades
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
         const isFinalGrades = url.searchParams.get('type') === 'final';
-        const academicYear = url.searchParams.get('academicYear') || '';
+        const academicYear = (url.searchParams.get('academicYear') || '').trim();
 
         if (isFinalGrades) {
             return await handleFinalGrades(studentId, className, academicYear, res);
         }
 
-        return await handleRegularGrades(studentId, res);
+        return await handleRegularGrades(studentId, academicYear, res);
 
     } catch (err) {
         console.error('Student grades fetch error:', err);
@@ -50,23 +50,165 @@ async function handler(req, res) {
     }
 }
 
-async function handleRegularGrades(studentId, res) {
-    console.log(`[Student Grades] Récupération des notes via RPC pour studentId: ${studentId}`);
+const simplify = (str) => (str ? String(str).replace(/\s+/g, '').trim() : '');
 
-    const { data: rawGrades, error } = await supabase
-        .rpc('get_student_visible_grades', { p_student_id: studentId });
+function getCurrentAcademicYear() {
+    const now = new Date();
+    const month = now.getMonth() + 1;
+    const yearNum = now.getFullYear();
+    return month >= 9 ? `${yearNum}/${yearNum + 1}` : `${yearNum - 1}/${yearNum}`;
+}
 
-    if (error) {
-        console.error('[Student Grades] RPC query error:', error);
-        return res.status(500).json({ error: 'Erreur lors de la récupération des notes.' });
+function sortStudentRecords(records) {
+    return [...(records || [])].sort((a, b) => {
+        const yCmp = String(b.academic_year || '').localeCompare(String(a.academic_year || ''));
+        if (yCmp !== 0) return yCmp;
+        const aActive = a.status === 'active' ? 1 : 0;
+        const bActive = b.status === 'active' ? 1 : 0;
+        if (bActive !== aActive) return bActive - aActive;
+        return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+    });
+}
+
+async function resolveStudentRecords(studentId) {
+    // 1. Tenter la RPC multi-années (si migration 007 appliquée)
+    const { data: rpcRecords, error: rpcError } = await supabase
+        .rpc('get_student_records_by_id', { p_student_id: studentId });
+
+    if (!rpcError && Array.isArray(rpcRecords) && rpcRecords.length > 0) {
+        return sortStudentRecords(rpcRecords);
     }
 
-    console.log(`[Student Grades] Trouvé ${rawGrades?.length || 0} notes VISIBLES pour cet élève.`);
-    if (rawGrades && rawGrades.length > 0) {
-        console.log(`[Student Grades] IDs des notes de l'élève:`, rawGrades.map(g => `${g.assignment_subject}: ${g.assignment_id}`).join(', '));
+    // 2. Fallback via service_role : récupérer la fiche courante puis ses équivalents (nin + school_id)
+    const { data: baseRow, error: baseError } = await supabase
+        .from('students')
+        .select('id, nin, school_id, academic_year, class_name, status, created_at')
+        .eq('id', studentId)
+        .maybeSingle();
+
+    if (baseError || !baseRow) {
+        return [];
     }
 
-    const formattedGrades = (rawGrades || []).map(g => ({
+    const nin = baseRow.nin ? String(baseRow.nin).trim() : '';
+    if (nin && baseRow.school_id) {
+        const { data: allRows, error: allErr } = await supabase
+            .from('students')
+            .select('id, academic_year, class_name, status, created_at')
+            .eq('nin', nin)
+            .eq('school_id', baseRow.school_id);
+
+        if (!allErr && Array.isArray(allRows) && allRows.length > 0) {
+            return sortStudentRecords(allRows);
+        }
+    }
+
+    return [baseRow];
+}
+
+async function handleRegularGrades(studentId, requestedYear, res) {
+    console.log(`[Student Grades] Récupération des notes multi-années pour studentId: ${studentId}`);
+
+    const records = await resolveStudentRecords(studentId);
+    const recordIds = records.length > 0 ? [...new Set(records.map(r => r.id))] : [studentId];
+    const recordById = new Map(records.map(r => [r.id, r]));
+
+    // Récupérer les notes visibles pour toutes les fiches annuelles de l'élève
+    const rpcResults = await Promise.all(
+        recordIds.map(async (sid) => {
+            const { data, error } = await supabase
+                .rpc('get_student_visible_grades', { p_student_id: sid });
+            if (error) {
+                console.error(`[Student Grades] RPC query error for ${sid}:`, error);
+                return [];
+            }
+            return (data || []).map(row => ({
+                ...row,
+                _studentRecordYear: recordById.get(sid)?.academic_year || ''
+            }));
+        })
+    );
+
+    // Déduplication éventuelle par ID de note
+    const seenGradeIds = new Set();
+    const allRawGrades = [];
+    for (const batch of rpcResults) {
+        for (const g of batch) {
+            if (!seenGradeIds.has(g.id)) {
+                seenGradeIds.add(g.id);
+                allRawGrades.push(g);
+            }
+        }
+    }
+
+    const realCurrentYear = getCurrentAcademicYear();
+    const yearsMap = new Map();
+
+    // Enregistrer toutes les années connues via les fiches élèves
+    for (const rec of records) {
+        const yearKey = (rec.academic_year || '').trim();
+        if (!yearKey) continue;
+        if (!yearsMap.has(yearKey)) {
+            yearsMap.set(yearKey, {
+                year: yearKey,
+                className: rec.class_name || '',
+                isCurrent: simplify(yearKey) === simplify(realCurrentYear),
+                gradesCount: 0
+            });
+        } else if (rec.status === 'active' && rec.class_name && !yearsMap.get(yearKey).className) {
+            yearsMap.get(yearKey).className = rec.class_name;
+        }
+    }
+
+    // Compter les notes visibles par année et inclure toute année issue d'un devoir
+    for (const g of allRawGrades) {
+        const gradeYear = (g.academic_year || g._studentRecordYear || '').trim();
+        if (!gradeYear) continue;
+
+        let matchedEntry = yearsMap.get(gradeYear);
+        if (!matchedEntry) {
+            for (const [k, v] of yearsMap.entries()) {
+                if (simplify(k) === simplify(gradeYear)) {
+                    matchedEntry = v;
+                    break;
+                }
+            }
+        }
+
+        if (!matchedEntry) {
+            matchedEntry = {
+                year: gradeYear,
+                className: records[0]?.class_name || '',
+                isCurrent: simplify(gradeYear) === simplify(realCurrentYear),
+                gradesCount: 0
+            };
+            yearsMap.set(gradeYear, matchedEntry);
+        }
+        matchedEntry.gradesCount += 1;
+    }
+
+    const availableYears = [...yearsMap.values()].sort((a, b) => b.year.localeCompare(a.year));
+
+    // Déterminer l'année active :
+    // - Si demandée explicitement, utiliser l'année demandée (si elle existe dans yearsMap ou telle quelle)
+    // - Sinon privilégier l'année scolaire en cours si l'élève y est inscrit, ou la plus récente
+    let activeYear = '';
+    if (requestedYear) {
+        const found = availableYears.find(y => simplify(y.year) === simplify(requestedYear));
+        activeYear = found ? found.year : requestedYear;
+    } else {
+        const currentEntry = availableYears.find(y => y.isCurrent);
+        activeYear = currentEntry ? currentEntry.year : (availableYears[0]?.year || realCurrentYear);
+    }
+
+    const activeEntry = availableYears.find(y => simplify(y.year) === simplify(activeYear));
+    const activeClassName = activeEntry?.className || records[0]?.class_name || '';
+
+    const filteredRawGrades = activeYear
+        ? allRawGrades.filter(g => simplify(g.academic_year || g._studentRecordYear) === simplify(activeYear))
+        : allRawGrades;
+
+    const formattedGrades = filteredRawGrades.map(g => ({
         id: g.id,
         score_final: g.score_final,
         score_max: g.score_max,
@@ -81,16 +223,17 @@ async function handleRegularGrades(studentId, res) {
             name: g.assignment_name,
             subject: g.assignment_subject,
             trimester: g.assignment_trimester,
-            academic_year: g.academic_year,
+            academic_year: g.academic_year || g._studentRecordYear || activeYear,
             type: g.assignment_type || 'devoir',
             is_visible: true
         }
     }));
 
-    console.log(`[Student Grades] Trouvé ${formattedGrades.length} notes VISIBLES pour cet élève.`);
-
     return res.status(200).json({
         success: true,
+        activeYear,
+        activeClassName,
+        availableYears,
         grades: formattedGrades
     });
 }
@@ -153,61 +296,54 @@ function normalizeScore(grade, outMax) {
     return (grade.score_final / grade.score_max) * (outMax || 20);
 }
 
-async function handleFinalGrades(studentId, className, academicYear, res) {
-    console.log(`[Student Final Grades] Calcul à la volée pour studentId: ${studentId}, class: ${className}, year: ${academicYear}`);
+async function handleFinalGrades(studentId, fallbackClassName, academicYear, res) {
+    const records = await resolveStudentRecords(studentId);
+    const realCurrentYear = getCurrentAcademicYear();
 
     if (!academicYear) {
-        // Try to get academicYear from the student record
-        const { data: student } = await supabase
-            .from('students')
-            .select('academic_year')
-            .eq('id', studentId)
-            .single();
-        academicYear = student?.academic_year || '';
+        const currentRec = records.find(r => simplify(r.academic_year) === simplify(realCurrentYear));
+        academicYear = currentRec?.academic_year || records[0]?.academic_year || '';
     }
 
-    // Normalisation du nom de la classe (gestion des doubles espaces fréquents)
-    const normalizedClassName = className ? className.trim().replace(/\s+/g, ' ') : '';
+    const matchingRecords = records.filter(r => simplify(r.academic_year) === simplify(academicYear));
+    const targetStudentIds = matchingRecords.length > 0
+        ? [...new Set(matchingRecords.map(r => r.id))]
+        : [studentId];
+    const targetClassNames = matchingRecords.length > 0
+        ? [...new Set(matchingRecords.map(r => r.class_name).filter(Boolean))]
+        : [fallbackClassName].filter(Boolean);
+
     const normalizedYear = academicYear ? academicYear.trim() : '';
+    const targetClassSet = new Set(targetClassNames.map(simplify).filter(Boolean));
 
-    console.log(`[Student Final Grades] Recherche configs pour: "${normalizedClassName}" (${normalizedYear})`);
+    console.log(`[Student Final Grades] Recherche configs pour studentId: ${studentId}, year: ${normalizedYear}`);
 
-    if (!normalizedClassName || !normalizedYear) {
-        console.log('[Student Final Grades] Nom de classe ou année manquante.');
+    if (targetClassSet.size === 0 || !normalizedYear) {
         return res.status(200).json({ success: true, finalGrades: [] });
     }
 
-    // 1. Get ALL configs without any filter to see what's in there
-    let { data: allConfigs, error: configsError } = await supabase
+    // 1. Récupérer les configurations publiées
+    const { data: allConfigs, error: configsError } = await supabase
         .from('grade_calculation_configs')
-        .select('*');
+        .select('*')
+        .eq('is_published', true);
 
     if (configsError) {
         console.error('[Student Final Grades] Configs error:', configsError);
         return res.status(500).json({ error: 'Erreur lors de la récupération des configurations.' });
     }
 
-    console.log(`[Student Final Grades] TOTAL lignes dans la table: ${allConfigs?.length || 0}`);
-
-    // Filtrage manuel ultra-souple (ignore tous les espaces)
-    const simplify = (str) => str ? str.replace(/\s+/g, '').trim() : '';
-    const targetSimple = simplify(className);
-    const targetYear = normalizedYear;
-
-    let configs = (allConfigs || []).filter(c =>
-        simplify(c.class_name) === targetSimple &&
-        simplify(c.academic_year) === simplify(targetYear) &&
-        c.is_published === true
+    const targetYearSimple = simplify(normalizedYear);
+    const configs = (allConfigs || []).filter(c =>
+        targetClassSet.has(simplify(c.class_name)) &&
+        simplify(c.academic_year) === targetYearSimple
     );
 
     if (!configs || configs.length === 0) {
-        console.log(`[Student Final Grades] AUCUNE CONFIG TROUVÉE après filtrage manuel.`);
         return res.status(200).json({ success: true, finalGrades: [] });
     }
 
-    console.log(`[Student Final Grades] ${configs.length} config(s) trouvée(s).`);
-
-    // 2. Collect all assignment IDs from all configs
+    // 2. Collecter tous les IDs de devoirs des configs retenues
     const allAssignmentIds = new Set();
     configs.forEach(cfg => {
         if (cfg.cc_assignment_id) allAssignmentIds.add(cfg.cc_assignment_id);
@@ -225,43 +361,35 @@ async function handleFinalGrades(studentId, className, academicYear, res) {
     if (assignmentIds.length === 0) {
         return res.status(200).json({ success: true, finalGrades: [] });
     }
-    console.log('[Student Final Grades] Searching for assignmentIds:', JSON.stringify(assignmentIds));
 
-    // Sample check: what's in the assignments table?
-    const { data: sampleAssigns } = await supabase.from('assignments').select('id').limit(3);
-    console.log('[Student Final Grades] Sample assignments IDs from DB:', JSON.stringify(sampleAssigns?.map(a => a.id)));
-
-    // 3. Get assignments details (subject)
+    // 3. Récupérer les matières des devoirs
     const { data: assignments, error: assignErr } = await supabase
         .from('assignments')
         .select('id, subject')
         .in('id', assignmentIds);
 
     if (assignErr) console.error('[Student Final Grades] Error fetching assignments:', assignErr);
-    console.log(`[Student Final Grades] Assignments found in DB: ${assignments?.length || 0} for ${assignmentIds.length} requested IDs`);
 
     const assignMap = {};
     (assignments || []).forEach(a => {
         assignMap[a.id] = a;
     });
 
-    // 4. Get the student's grades for these assignments
+    // 4. Récupérer les notes de l'élève (toutes fiches éventuelles de l'année ciblée)
     const { data: grades, error: gradesErr } = await supabase
         .from('grades')
         .select('assignment_id, score_final, score_max')
-        .eq('student_id', studentId)
+        .in('student_id', targetStudentIds)
         .in('assignment_id', assignmentIds);
 
     if (gradesErr) console.error('[Student Final Grades] Error fetching grades:', gradesErr);
-    console.log(`[Student Final Grades] Student grades found in DB: ${grades?.length || 0} (StudentId: ${studentId})`);
 
     const gradeMap = {};
     (grades || []).forEach(g => {
         gradeMap[g.assignment_id] = g;
     });
-    console.log(`[Student Final Grades] GradeMap keys:`, Object.keys(gradeMap).join(', '));
 
-    // 5. Calculate averages for each config (one per subject per teacher)
+    // 5. Calculer les moyennes pour chaque matière publiée
     const results = configs.map(cfg => {
         const outMax = cfg.out_max || 20;
 
@@ -270,14 +398,12 @@ async function handleFinalGrades(studentId, className, academicYear, res) {
         const compScore = normalizeScore(gradeMap[cfg.comp_assignment_id], outMax);
         const devoirScore = computeDevoirFinal(cfg, gradeMap, assignMap);
 
-        // Use subject from config or fallback to assignment subject
         let subject = cfg.subject || '';
         if (!subject) {
             const subjectAssign = assignMap[cfg.comp_assignment_id] || assignMap[cfg.cc_assignment_id] || assignMap[cfg.tp_assignment_id] || null;
             subject = subjectAssign?.subject || '';
         }
 
-        // Calculate moyenne
         let moyenne = null;
         const hasTP = !!cfg.tp_assignment_id;
         if (ccScore !== null && devoirScore !== null && compScore !== null && (!hasTP || tpScore !== null)) {
@@ -288,11 +414,11 @@ async function handleFinalGrades(studentId, className, academicYear, res) {
             }
         }
 
-        const resObj = {
+        return {
             trimester: cfg.trimester || 'T1',
-            class_name: className,
+            class_name: cfg.class_name || targetClassNames[0] || fallbackClassName,
             subject: subject,
-            academic_year: academicYear,
+            academic_year: normalizedYear,
             cc_score: ccScore !== null ? Math.round(ccScore * 100) / 100 : null,
             tp_score: tpScore !== null ? Math.round(tpScore * 100) / 100 : null,
             comp_score: compScore !== null ? Math.round(compScore * 100) / 100 : null,
@@ -302,16 +428,7 @@ async function handleFinalGrades(studentId, className, academicYear, res) {
             advice: '',
             updated_at: new Date().toISOString()
         };
-
-        console.log(`[Student Final Grades] Result for ${subject}:`, JSON.stringify(resObj, null, 2));
-        return resObj;
-    }).filter(r => {
-        const hasData = r.cc_score !== null || r.devoir_score !== null || r.comp_score !== null;
-        if (!hasData) console.log(`[Student Final Grades] Skipping ${r.subject} because no grades found.`);
-        return hasData;
-    });
-
-    console.log(`[Student Final Grades] ${results.length} moyennes calculées pour ${configs.length} config(s)`);
+    }).filter(r => r.cc_score !== null || r.devoir_score !== null || r.comp_score !== null);
 
     return res.status(200).json({
         success: true,
