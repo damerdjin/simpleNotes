@@ -1291,7 +1291,7 @@
                 allFinalGrades = (finalData && Array.isArray(finalData.finalGrades)) ? finalData.finalGrades : [];
 
                 try {
-                    const repResult = await fetchJsonWithTimeout('/api/student/grade-reports', {
+                    const repResult = await fetchJsonWithTimeout('/api/student/grades?resource=reports', {
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
                     if (repResult.res.ok && Array.isArray(repResult.data?.reports)) {
@@ -2143,7 +2143,7 @@
             submitBtn.textContent = t('reportSending') || 'Envoi...';
 
             try {
-                const { res, data } = await fetchJsonWithTimeout('/api/student/grade-reports', {
+                const { res, data } = await fetchJsonWithTimeout('/api/student/grades?resource=reports', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

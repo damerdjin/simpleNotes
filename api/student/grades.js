@@ -1,12 +1,8 @@
 import { supabase, allowCors } from '../_lib/supabase.js';
-import { getJwtSecret } from '../_lib/utils.js';
+import { getJwtSecret, parseJsonBody } from '../_lib/utils.js';
 import jwt from 'jsonwebtoken';
 
 async function handler(req, res) {
-    if (req.method !== 'GET') {
-        return res.status(405).json({ error: 'Method not allowed' });
-    }
-
     try {
         const authHeader = req.headers.authorization;
         let token = '';
@@ -30,8 +26,17 @@ async function handler(req, res) {
         const studentId = decoded.id;
         const className = decoded.class_name;
 
-        // Check if we need final grades or regular grades
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        const resource = url.searchParams.get('resource');
+
+        if (resource === 'reports') {
+            return await handleGradeReports(req, studentId, res);
+        }
+
+        if (req.method !== 'GET') {
+            return res.status(405).json({ error: 'Method not allowed' });
+        }
+
         const isFinalGrades = url.searchParams.get('type') === 'final';
         const academicYear = (url.searchParams.get('academicYear') || '').trim();
 
@@ -104,6 +109,133 @@ async function resolveStudentRecords(studentId) {
     }
 
     return [baseRow];
+}
+
+async function handleGradeReports(req, studentId, res) {
+    const records = await resolveStudentRecords(studentId);
+    const recordIds = records.length > 0 ? [...new Set(records.map(r => r.id))] : [studentId];
+
+    if (req.method === 'GET') {
+        const { data, error } = await supabase
+            .from('grade_reports')
+            .select('id, student_id, assignment_id, assignment_name, subject, reported_score, expected_score, score_max, student_comment, status, teacher_comment, resolved_at, created_at, updated_at')
+            .in('student_id', recordIds)
+            .order('created_at', { ascending: false });
+
+        if (error) {
+            console.error('[Student Grade Reports] GET error:', error.message);
+            return res.status(500).json({ error: 'Erreur lors du chargement des signalements.' });
+        }
+
+        return res.status(200).json({ reports: data || [] });
+    }
+
+    if (req.method === 'POST') {
+        const body = parseJsonBody(req);
+        const assignmentId = String(body.assignmentId || '').trim();
+        const expectedScore = Number(String(body.expectedScore ?? '').replace(',', '.'));
+        const studentComment = String(body.comment || '').trim().slice(0, 250);
+
+        if (!assignmentId) {
+            return res.status(400).json({ error: 'Devoir requis.' });
+        }
+        if (!Number.isFinite(expectedScore) || expectedScore < 0) {
+            return res.status(400).json({ error: 'Note attendue invalide.' });
+        }
+
+        const { data: gradeRow, error: gradeErr } = await supabase
+            .from('grades')
+            .select('id, student_id, assignment_id, score_final, score_max')
+            .in('student_id', recordIds)
+            .eq('assignment_id', assignmentId)
+            .maybeSingle();
+
+        if (gradeErr || !gradeRow) {
+            return res.status(404).json({ error: 'Note introuvable pour cet élève.' });
+        }
+
+        const { data: assignRow, error: assignErr } = await supabase
+            .from('assignments')
+            .select('id, user_id, academic_year, class_name, subject, name, is_visible')
+            .eq('id', assignmentId)
+            .maybeSingle();
+
+        if (assignErr || !assignRow || !assignRow.is_visible) {
+            return res.status(403).json({ error: 'Ce devoir n\'est pas accessible.' });
+        }
+
+        const scoreMax = Number(gradeRow.score_max) > 0 ? Number(gradeRow.score_max) : 20;
+        if (expectedScore > scoreMax) {
+            return res.status(400).json({ error: `La note ne peut pas dépasser ${scoreMax}.` });
+        }
+
+        const reportedScore = Number(gradeRow.score_final ?? 0);
+
+        const { data: studentRow } = await supabase
+            .from('students')
+            .select('school_id')
+            .eq('id', gradeRow.student_id)
+            .maybeSingle();
+
+        const { data: existingPending } = await supabase
+            .from('grade_reports')
+            .select('id')
+            .eq('student_id', gradeRow.student_id)
+            .eq('assignment_id', assignmentId)
+            .eq('status', 'pending')
+            .maybeSingle();
+
+        if (existingPending) {
+            const { data: updated, error: updateErr } = await supabase
+                .from('grade_reports')
+                .update({
+                    reported_score: reportedScore,
+                    expected_score: expectedScore,
+                    score_max: scoreMax,
+                    student_comment: studentComment || null,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', existingPending.id)
+                .select()
+                .single();
+
+            if (updateErr) {
+                console.error('[Student Grade Reports] UPDATE error:', updateErr.message);
+                return res.status(500).json({ error: 'Erreur lors de la mise à jour du signalement.' });
+            }
+
+            return res.status(200).json({ success: true, report: updated });
+        }
+
+        const { data: inserted, error: insertErr } = await supabase
+            .from('grade_reports')
+            .insert({
+                student_id: gradeRow.student_id,
+                assignment_id: assignmentId,
+                teacher_id: assignRow.user_id,
+                school_id: studentRow?.school_id || null,
+                academic_year: assignRow.academic_year,
+                class_name: assignRow.class_name,
+                subject: assignRow.subject || null,
+                assignment_name: assignRow.name || 'Devoir',
+                reported_score: reportedScore,
+                expected_score: expectedScore,
+                score_max: scoreMax,
+                student_comment: studentComment || null,
+                status: 'pending'
+            })
+            .select()
+            .single();
+
+        if (insertErr) {
+            console.error('[Student Grade Reports] INSERT error:', insertErr.message);
+            return res.status(500).json({ error: 'Erreur lors de l\'envoi du signalement.' });
+        }
+
+        return res.status(201).json({ success: true, report: inserted });
+    }
+
+    return res.status(405).json({ error: 'Method not allowed' });
 }
 
 async function handleRegularGrades(studentId, requestedYear, res) {
