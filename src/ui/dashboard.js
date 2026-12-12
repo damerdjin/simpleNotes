@@ -35,11 +35,13 @@ window.renderDashboard = async function() {
     const container = document.getElementById('dashboard-content');
     if (!container) return;
 
-    const [, studentLogins] = await Promise.all([
+    const [, studentLogins, gradeReports] = await Promise.all([
         DashboardEngine.loadGradeConfigs(),
-        DashboardEngine.loadStudentLogins()
+        DashboardEngine.loadStudentLogins(),
+        DashboardEngine.loadGradeReports()
     ]);
     window._dashStudentLogins = studentLogins;
+    window._dashGradeReports = gradeReports;
 
     const classes = DashboardEngine.getClasses();
     const genderStats = DashboardEngine.getGenderStats();
@@ -76,6 +78,9 @@ window.renderDashboard = async function() {
             alertBadge.classList.add('hidden');
         }
     }
+
+    // Update reports badge in nav
+    window._updateDashReportsBadge();
 
     // Bind nav buttons
     document.querySelectorAll('#dashboard-nav .dash-nav-btn').forEach(btn => {
@@ -487,6 +492,35 @@ window.renderDashboard = async function() {
             </div>
             <div id="dash-logins-table" class="overflow-x-auto"></div>
         </div>
+
+        <!-- RÉCLAMATIONS DE NOTES -->
+        <div data-dash-view="reports" class="dash-section bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sm:p-6 mb-6" style="animation-delay:0ms">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Demandes de correction de notes</h3>
+                        <p id="dash-reports-summary" class="text-xs text-slate-400 font-medium"></p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="dash-reports-class" onchange="window._renderDashboardReports()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-blue-400">
+                        <option value="">Toutes les classes</option>
+                        ${classes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+                    </select>
+                    <select id="dash-reports-status" onchange="window._renderDashboardReports()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-blue-400">
+                        <option value="pending">En attente</option>
+                        <option value="approved">Validées</option>
+                        <option value="rejected">Refusées</option>
+                        <option value="all">Toutes</option>
+                    </select>
+                    <input id="dash-reports-search" type="text" oninput="window._renderDashboardReports()" placeholder="Rechercher élève / devoir..." class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-blue-400 w-48">
+                </div>
+            </div>
+            <div id="dash-reports-list" class="space-y-3"></div>
+        </div>
     `;
 
     // Trigger animations
@@ -497,6 +531,7 @@ window.renderDashboard = async function() {
     // Set initial nav state
     setDashView(window._dashActiveView);
     window._renderDashboardLogins();
+    window._renderDashboardReports();
 
     // Lazy load Top 5
     const topList = document.getElementById('top-students-list');
@@ -751,6 +786,175 @@ window._renderDashboardLogins = function(resetPage = true) {
         </div>
         ` : ''}
     `;
+};
+
+window._dashReportsPage = 1;
+
+window._updateDashReportsBadge = function() {
+    const badge = document.getElementById('dash-reports-badge');
+    if (!badge) return;
+    const pendingCount = (window._dashGradeReports || []).filter(r => r.status === 'pending').length;
+    if (pendingCount > 0) {
+        badge.textContent = pendingCount;
+        badge.classList.remove('hidden');
+    } else {
+        badge.classList.add('hidden');
+    }
+};
+
+window._setDashReportsPage = function(page) {
+    window._dashReportsPage = Math.max(1, page);
+    window._renderDashboardReports(false);
+};
+
+window._renderDashboardReports = function(resetPage = true) {
+    if (resetPage) window._dashReportsPage = 1;
+    const container = document.getElementById('dash-reports-list');
+    const summaryEl = document.getElementById('dash-reports-summary');
+    if (!container) return;
+
+    const allReports = Array.isArray(window._dashGradeReports) ? window._dashGradeReports : [];
+    const filterClass = document.getElementById('dash-reports-class')?.value || '';
+    const filterStatus = document.getElementById('dash-reports-status')?.value || 'pending';
+    const search = (document.getElementById('dash-reports-search')?.value || '').trim().toLowerCase();
+
+    const pendingTotal = allReports.filter(r => (!filterClass || r.class_name === filterClass) && r.status === 'pending').length;
+    if (summaryEl) {
+        summaryEl.textContent = `${pendingTotal} demande(s) en attente`;
+    }
+
+    const filtered = allReports.filter(r => {
+        if (filterClass && r.class_name !== filterClass) return false;
+        if (filterStatus !== 'all' && r.status !== filterStatus) return false;
+        if (search) {
+            const hay = `${r.studentName || ''} ${r.assignment_name || ''} ${r.class_name || ''}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        container.innerHTML = '<div class="text-center py-10 text-slate-400 text-sm">Aucune demande de correction pour ces filtres</div>';
+        return;
+    }
+
+    const pageSize = 10;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const currentPage = Math.min(Math.max(1, window._dashReportsPage || 1), totalPages);
+    window._dashReportsPage = currentPage;
+    const startIdx = (currentPage - 1) * pageSize;
+    const pageRows = filtered.slice(startIdx, startIdx + pageSize);
+
+    const lang = window.currentLanguage || 'fr';
+    const locale = lang === 'ar' ? 'ar-DZ' : (lang === 'en' ? 'en-GB' : 'fr-FR');
+
+    container.innerHTML = pageRows.map(r => {
+        const dateStr = r.created_at ? new Date(r.created_at).toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+        const diff = Number(r.expected_score) - Number(r.reported_score);
+        const diffLabel = diff >= 0 ? `+${diff.toFixed(2)}` : diff.toFixed(2);
+        const statusBadge = r.status === 'pending'
+            ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">En attente</span>'
+            : r.status === 'approved'
+                ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Validée</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Refusée</span>';
+
+        return `
+            <div class="p-4 rounded-2xl border ${r.status === 'pending' ? 'border-amber-200 bg-amber-50/20' : 'border-slate-100 bg-white'} flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="min-w-0 flex-1 space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-bold text-slate-800 text-sm">${escapeHtml(r.studentName)}</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">${escapeHtml(r.class_name)}</span>
+                        ${statusBadge}
+                        <span class="text-[11px] text-slate-400">${escapeHtml(dateStr)}</span>
+                    </div>
+                    <div class="text-xs text-slate-600 font-medium">
+                        <span class="font-bold text-slate-700">${escapeHtml(r.assignment_name)}</span>
+                        ${r.subject ? `<span class="text-purple-600 font-bold ms-1">(${escapeHtml(r.subject)})</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 text-sm">
+                        <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 font-bold">${escapeHtml(r.reported_score)} / ${escapeHtml(r.score_max)}</span>
+                        <span class="text-slate-400">→</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-black">${escapeHtml(r.expected_score)} / ${escapeHtml(r.score_max)}</span>
+                        <span class="text-xs font-bold ${diff >= 0 ? 'text-emerald-600' : 'text-rose-600'}">(${diffLabel})</span>
+                    </div>
+                    ${r.student_comment ? `<p class="text-xs text-slate-600 italic bg-white/80 p-2 rounded-xl border border-slate-100">"${escapeHtml(r.student_comment)}"</p>` : ''}
+                    ${r.teacher_comment ? `<p class="text-xs text-rose-700 font-medium">Motif : ${escapeHtml(r.teacher_comment)}</p>` : ''}
+                </div>
+                ${r.status === 'pending' ? `
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                    <button type="button" onclick="window._approveGradeReport('${escapeHtml(r.id)}')"
+                        class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition active:scale-95">
+                        ✓ Valider (${escapeHtml(r.expected_score)})
+                    </button>
+                    <button type="button" onclick="window._rejectGradeReport('${escapeHtml(r.id)}')"
+                        class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition active:scale-95">
+                        ✕ Refuser
+                    </button>
+                </div>
+                ` : ''}
+            </div>
+        `;
+    }).join('') + (totalPages > 1 ? `
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-2 border-t border-slate-100 text-xs text-slate-500">
+            <div>Affichage <span class="font-bold text-slate-700">${startIdx + 1}–${Math.min(startIdx + pageSize, filtered.length)}</span> sur <span class="font-bold text-slate-700">${filtered.length}</span> demande(s)</div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="window._setDashReportsPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition">Précédent</button>
+                <span class="px-2 font-bold text-slate-700">Page ${currentPage} / ${totalPages}</span>
+                <button type="button" onclick="window._setDashReportsPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition">Suivant</button>
+            </div>
+        </div>
+    ` : '');
+};
+
+window._approveGradeReport = async function(reportId) {
+    const reports = window._dashGradeReports || [];
+    const report = reports.find(r => r.id === reportId);
+    if (!report) return;
+
+    const data = window.data;
+    const assignment = (data?.assignments || []).find(a => a.id === report.assignment_id);
+    if (assignment && window.isTrimesterBlocked && window.isTrimesterBlocked(assignment.trimester, assignment.academicYear)) {
+        if (!confirm('Ce trimestre est verrouillé. Voulez-vous tout de même appliquer cette correction ?')) return;
+    }
+
+    try {
+        if (data) {
+            if (!data.grades) data.grades = {};
+            if (!data.grades[report.student_id]) data.grades[report.student_id] = {};
+            if (window.historyService && data.grades[report.student_id][report.assignment_id]) {
+                window.historyService.pushState(report.student_id, report.assignment_id, data.grades[report.student_id][report.assignment_id]);
+            }
+            data.grades[report.student_id][report.assignment_id] = { global: Number(report.expected_score) };
+            if (window.saveData) window.saveData();
+        }
+
+        const updated = await DashboardEngine.resolveGradeReport(reportId, 'approved');
+        Object.assign(report, updated);
+        window._updateDashReportsBadge();
+        window._renderDashboardReports(false);
+        if (window.showToast) window.showToast(`Note mise à jour (${report.expected_score}/${report.score_max})`, 'success');
+    } catch (err) {
+        if (window.showToast) window.showToast('Erreur lors de la validation : ' + (err.message || err), 'error');
+    }
+};
+
+window._rejectGradeReport = async function(reportId) {
+    const reports = window._dashGradeReports || [];
+    const report = reports.find(r => r.id === reportId);
+    if (!report) return;
+
+    const reason = prompt('Motif du refus (optionnel) :');
+    if (reason === null) return;
+
+    try {
+        const updated = await DashboardEngine.resolveGradeReport(reportId, 'rejected', reason);
+        Object.assign(report, updated);
+        window._updateDashReportsBadge();
+        window._renderDashboardReports(false);
+        if (window.showToast) window.showToast('Demande refusée.', 'info');
+    } catch (err) {
+        if (window.showToast) window.showToast('Erreur lors du refus : ' + (err.message || err), 'error');
+    }
 };
 
 console.log('[Dashboard] Module loaded');

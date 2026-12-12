@@ -199,6 +199,31 @@ create table if not exists public.grades (
 
 alter table public.grades enable row level security;
 
+
+-- TABLE SIGNALEMENTS DE NOTES (GRADE REPORTS)
+create table if not exists public.grade_reports (
+  id uuid primary key default gen_random_uuid(),
+  student_id text not null references public.students(id) on delete cascade,
+  assignment_id text not null references public.assignments(id) on delete cascade,
+  teacher_id uuid not null references auth.users(id) on delete cascade,
+  school_id uuid,
+  academic_year text not null,
+  class_name text not null,
+  subject text,
+  assignment_name text not null,
+  reported_score numeric not null,
+  expected_score numeric not null,
+  score_max numeric not null default 20,
+  student_comment text,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  teacher_comment text,
+  resolved_at timestamptz,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+alter table public.grade_reports enable row level security;
+
 -- Index de performance
 create index if not exists idx_students_user_year on public.students(user_id, academic_year);
 create index if not exists idx_assignments_user_year on public.assignments(user_id, academic_year);

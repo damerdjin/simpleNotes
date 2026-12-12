@@ -636,6 +636,51 @@ const DashboardEngine = {
                     lastLoginAt: s.last_login_at || null
                 }));
         }
+    },
+
+    async loadGradeReports() {
+        const { year } = this._getFilters();
+        try {
+            let query = supabase
+                .from('grade_reports')
+                .select('id, student_id, assignment_id, teacher_id, academic_year, class_name, subject, assignment_name, reported_score, expected_score, score_max, student_comment, status, teacher_comment, resolved_at, created_at, students(first_name, last_name, class_name)')
+                .order('created_at', { ascending: false });
+            if (year) query = query.eq('academic_year', year);
+
+            const { data, error } = await query;
+            if (error) throw error;
+
+            return (data || []).map(r => {
+                const st = Array.isArray(r.students) ? r.students[0] : r.students;
+                const localSt = (getData()?.students || []).find(s => s.id === r.student_id);
+                const studentName = st
+                    ? `${st.last_name || ''} ${st.first_name || ''}`.trim()
+                    : (localSt ? (localSt.name || `${localSt.lastName || ''} ${localSt.firstName || ''}`.trim()) : r.student_id);
+                return {
+                    ...r,
+                    studentName: studentName || r.student_id
+                };
+            });
+        } catch (err) {
+            return [];
+        }
+    },
+
+    async resolveGradeReport(reportId, status, teacherComment = '') {
+        const now = new Date().toISOString();
+        const { data, error } = await supabase
+            .from('grade_reports')
+            .update({
+                status,
+                teacher_comment: teacherComment ? String(teacherComment).trim() : null,
+                resolved_at: now,
+                updated_at: now
+            })
+            .eq('id', reportId)
+            .select()
+            .single();
+        if (error) throw error;
+        return data;
     }
 };
 

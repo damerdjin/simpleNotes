@@ -585,6 +585,12 @@
                     </div>
                 </div>
 
+                <button id="detail-report-btn" type="button"
+                    class="w-full mb-3 py-3 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-xl border border-amber-200 transition flex items-center justify-center gap-2 text-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>
+                    <span data-translate="reportGradeBtn">Signaler une erreur</span>
+                </button>
+
                 <button id="close-details-btn"
                     class="w-full py-3.5 bg-gray-100 font-bold text-gray-700 rounded-xl hover:bg-gray-200 transition focus:outline-none focus:ring-2 focus:ring-gray-300"
                     data-translate="close">Fermer</button>
@@ -619,6 +625,63 @@
         </div>
     </div>
 
+    <!-- Modal Signalement d'Erreur de Note (Mobile Bottom Sheet) -->
+    <div id="grade-report-modal"
+        class="fixed inset-0 bg-black/60 z-[70] hidden opacity-0 transition-opacity duration-300 flex flex-col justify-end">
+        <div id="grade-report-content"
+            class="bg-white rounded-t-3xl w-full translate-y-full transition-transform duration-300 max-h-[90vh] overflow-y-auto">
+            <div class="w-full flex justify-center pt-4 pb-2 cursor-pointer" id="close-report-handle">
+                <div class="w-12 h-1.5 bg-gray-300 rounded-full"></div>
+            </div>
+
+            <form id="grade-report-form" class="px-6 pt-2 pb-8 max-w-lg mx-auto">
+                <div class="text-center mb-5">
+                    <span id="report-subject" class="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[11px] font-bold uppercase tracking-wider">Matière</span>
+                    <h3 class="text-lg font-extrabold text-gray-800 mt-2" id="report-title">Devoir</h3>
+                    <p class="text-xs text-gray-400 mt-0.5" data-translate="reportGradeTitle">Signaler une erreur de note</p>
+                </div>
+
+                <div id="report-existing-banner" class="hidden mb-4 p-3 rounded-2xl text-xs font-medium border"></div>
+
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="bg-gray-50 border border-gray-200 rounded-2xl p-3 text-center">
+                        <span class="text-[10px] font-bold uppercase text-gray-400 block mb-1" data-translate="reportDisplayedScore">Note affichée</span>
+                        <div class="text-2xl font-black text-gray-700" id="report-current-score">--<span class="text-sm text-gray-400 font-bold">/20</span></div>
+                    </div>
+                    <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 text-center">
+                        <label for="report-expected-input" class="text-[10px] font-bold uppercase text-emerald-700 block mb-1" data-translate="reportExpectedScore">Note attendue</label>
+                        <div class="flex items-center justify-center gap-1">
+                            <input id="report-expected-input" type="number" inputmode="decimal" step="0.25" min="0" required
+                                class="w-20 text-center text-2xl font-black text-emerald-700 bg-white rounded-xl border border-emerald-300 py-0.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <span id="report-max-label" class="text-sm text-emerald-600 font-bold">/20</span>
+                        </div>
+                        <div id="report-diff-badge" class="text-[11px] font-bold mt-1 hidden"></div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="report-comment-input" class="block text-xs font-bold text-gray-600 mb-1.5" data-translate="reportCommentLabel">Précision (optionnel)</label>
+                    <textarea id="report-comment-input" rows="2" maxlength="250"
+                        data-translate-placeholder="reportCommentPlaceholder"
+                        placeholder="Ex : Erreur d'addition à l'exercice 2..."
+                        class="w-full p-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm text-gray-700 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none transition resize-none"></textarea>
+                </div>
+
+                <div id="report-form-error" class="hidden mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
+                <div id="report-form-success" class="hidden mb-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold"></div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" id="close-report-btn"
+                        class="py-3.5 bg-gray-100 font-bold text-gray-700 rounded-xl hover:bg-gray-200 transition text-sm"
+                        data-translate="cancel">Annuler</button>
+                    <button type="submit" id="submit-report-btn"
+                        class="py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md shadow-emerald-200 transition text-sm active:scale-95"
+                        data-translate="reportSubmitBtn">Envoyer la demande</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script type="module">
         // Import translation functions
         import { t, initLanguage, changeLanguage } from './src/ui/i18n.js';
@@ -626,6 +689,7 @@
 
         let allGrades = [];
         let allFinalGrades = [];
+        let allGradeReports = [];
         let availableYears = [];
         let currentAcademicYear = '';
         let currentClassName = '';
@@ -1226,6 +1290,15 @@
                 allGrades = (data.grades || []).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
                 allFinalGrades = (finalData && Array.isArray(finalData.finalGrades)) ? finalData.finalGrades : [];
 
+                try {
+                    const repResult = await fetchJsonWithTimeout('/api/student/grade-reports', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (repResult.res.ok && Array.isArray(repResult.data?.reports)) {
+                        allGradeReports = repResult.data.reports;
+                    }
+                } catch (_) {}
+
                 populateFilters();
 
                 // Synchroniser l'état du disclaimer si déjà accepté dans cette session
@@ -1467,23 +1540,43 @@
 
                     const type = assignment.type || assignment.assignment_type || '';
                     const date = new Date(assignment.date || grade.updated_at).toLocaleDateString();
+                    const assignId = assignment.id || grade.assignment_id;
+                    const report = allGradeReports.find(r => r.assignment_id === assignId);
+
+                    let reportBadgeHtml = '';
+                    if (report) {
+                        if (report.status === 'pending') {
+                            reportBadgeHtml = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">⏳ ${escapeHtml(report.expected_score)}</span>`;
+                        } else if (report.status === 'approved') {
+                            reportBadgeHtml = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ ${escapeHtml(t('reportStatusApproved') || 'Corrigée')}</span>`;
+                        } else if (report.status === 'rejected') {
+                            reportBadgeHtml = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">✕ ${escapeHtml(t('reportStatusRejected') || 'Refusée')}</span>`;
+                        }
+                    }
 
                     return `
-                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4 active:scale-[0.98] transition-transform cursor-pointer fade-in-list" 
+                        <div class="bg-white p-3.5 sm:p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-3 active:scale-[0.98] transition-transform cursor-pointer fade-in-list" 
                              style="animation-delay: ${index * 0.05}s"
                              onclick="window.openGradeDetails(${escapeJsArg(grade.id)})">
                             <div class="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600 font-bold shrink-0 shadow-inner">
                                 ${escapeHtml(score)}<span class="text-[10px] text-emerald-400">/${escapeHtml(max)}</span>
                             </div>
                             <div class="flex-1 min-w-0">
-                                <div class="flex items-center gap-2 mb-0.5">
+                                <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
                                     <span class="text-[10px] font-bold text-purple-600 bg-purple-50 px-1.5 py-0.5 rounded uppercase tracking-wide truncate">${escapeHtml(displaySubject)}</span>
                                     <span class="text-[10px] font-medium text-gray-400">${escapeHtml(date)}</span>
+                                    ${reportBadgeHtml}
                                 </div>
                                 <h3 class="text-sm font-bold text-gray-800 truncate">${escapeHtml(assignment.title || assignment.name || 'Devoir')}</h3>
                                 <p class="text-[11px] text-gray-500">${escapeHtml(type)}</p>
                             </div>
-                            <div class="text-gray-300">
+                            <button type="button"
+                                onclick="event.stopPropagation(); window.openGradeReportModal(${escapeJsArg(grade.id)})"
+                                title="${escapeHtml(t('reportGradeBtn') || 'Signaler une erreur')}"
+                                class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition ${report?.status === 'pending' ? 'bg-amber-50 text-amber-600 border border-amber-200' : 'bg-gray-50 text-gray-400 hover:bg-amber-50 hover:text-amber-600 border border-gray-100'}">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>
+                            </button>
+                            <div class="text-gray-300 shrink-0">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                             </div>
                         </div>
@@ -1883,6 +1976,14 @@
                 commentEl.textContent = '';
             }
 
+            const reportBtn = document.getElementById('detail-report-btn');
+            if (reportBtn) {
+                reportBtn.onclick = () => {
+                    closeGradeDetails();
+                    setTimeout(() => window.openGradeReportModal(grade.id), 220);
+                };
+            }
+
             // Show Modal
             detailsModal.classList.remove('hidden');
             // Small timeout to allow display:block to process before opacity transition
@@ -1905,6 +2006,176 @@
                 document.body.style.overflow = '';
             }, 300);
         }
+
+        // --- Grade Report Modal (Mobile Bottom Sheet) ---
+        const reportModal = document.getElementById('grade-report-modal');
+        const reportContent = document.getElementById('grade-report-content');
+        let activeReportGrade = null;
+
+        function closeGradeReportModal() {
+            if (!reportModal || !reportContent) return;
+            reportModal.classList.add('opacity-0');
+            reportContent.classList.add('translate-y-full');
+            setTimeout(() => {
+                reportModal.classList.add('hidden');
+                document.body.style.overflow = '';
+            }, 300);
+        }
+
+        window.openGradeReportModal = function(gradeId) {
+            const grade = allGrades.find(g => g.id === gradeId);
+            if (!grade || !reportModal || !reportContent) return;
+            activeReportGrade = grade;
+
+            const assignment = grade.assignments || {};
+            const assignId = assignment.id || grade.assignment_id;
+            const max = Number(grade.score_max) > 0 ? Number(grade.score_max) : 20;
+            const currentScore = Number(grade.score_final ?? 0);
+
+            let displaySubject = assignment.subject || '';
+            if (displaySubject && window.subjects) {
+                const sObj = window.subjects.find(s => s.id === displaySubject);
+                if (sObj) {
+                    const currentLang = localStorage.getItem('corrections-language') || 'fr';
+                    displaySubject = sObj[currentLang] || sObj.fr;
+                }
+            }
+
+            document.getElementById('report-subject').textContent = displaySubject || 'Devoir';
+            document.getElementById('report-title').textContent = assignment.name || assignment.title || 'Devoir';
+            document.getElementById('report-current-score').innerHTML = `${escapeHtml(currentScore)}<span class="text-sm text-gray-400 font-bold">/${escapeHtml(max)}</span>`;
+            document.getElementById('report-max-label').textContent = `/${max}`;
+
+            const expectedInput = document.getElementById('report-expected-input');
+            const commentInput = document.getElementById('report-comment-input');
+            const errBox = document.getElementById('report-form-error');
+            const okBox = document.getElementById('report-form-success');
+            const existingBanner = document.getElementById('report-existing-banner');
+            const diffBadge = document.getElementById('report-diff-badge');
+
+            errBox.classList.add('hidden');
+            okBox.classList.add('hidden');
+            expectedInput.max = String(max);
+
+            const existing = allGradeReports.find(r => r.assignment_id === assignId);
+            if (existing) {
+                expectedInput.value = existing.status === 'pending' ? existing.expected_score : '';
+                commentInput.value = existing.status === 'pending' ? (existing.student_comment || '') : '';
+                existingBanner.classList.remove('hidden', 'bg-amber-50', 'border-amber-200', 'text-amber-800', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-rose-50', 'border-rose-200', 'text-rose-800');
+                if (existing.status === 'pending') {
+                    existingBanner.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+                    existingBanner.textContent = `⏳ Demande en cours (${existing.expected_score}/${max}). Vous pouvez la modifier ci-dessous.`;
+                } else if (existing.status === 'approved') {
+                    existingBanner.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+                    existingBanner.textContent = `✓ Dernière demande validée (${existing.expected_score}/${max}).`;
+                } else {
+                    existingBanner.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+                    existingBanner.textContent = `✕ Dernière demande refusée${existing.teacher_comment ? ` : ${existing.teacher_comment}` : '.'}`;
+                }
+            } else {
+                expectedInput.value = '';
+                commentInput.value = '';
+                existingBanner.classList.add('hidden');
+            }
+
+            const updateDiff = () => {
+                const v = parseFloat(String(expectedInput.value).replace(',', '.'));
+                if (!Number.isFinite(v)) {
+                    diffBadge.classList.add('hidden');
+                    return;
+                }
+                const diff = v - currentScore;
+                diffBadge.classList.remove('hidden', 'text-emerald-600', 'text-rose-600', 'text-gray-500');
+                if (diff > 0) {
+                    diffBadge.classList.add('text-emerald-600');
+                    diffBadge.textContent = `+${diff.toFixed(2)} pts`;
+                } else if (diff < 0) {
+                    diffBadge.classList.add('text-rose-600');
+                    diffBadge.textContent = `${diff.toFixed(2)} pts`;
+                } else {
+                    diffBadge.classList.add('text-gray-500');
+                    diffBadge.textContent = '0.00 pt';
+                }
+            };
+            expectedInput.oninput = updateDiff;
+            updateDiff();
+
+            reportModal.classList.remove('hidden');
+            setTimeout(() => {
+                reportModal.classList.remove('opacity-0');
+                reportContent.classList.remove('translate-y-full');
+                expectedInput.focus();
+            }, 10);
+            document.body.style.overflow = 'hidden';
+        };
+
+        document.getElementById('close-report-btn')?.addEventListener('click', closeGradeReportModal);
+        document.getElementById('close-report-handle')?.addEventListener('click', closeGradeReportModal);
+        reportModal?.addEventListener('click', (e) => {
+            if (e.target === reportModal) closeGradeReportModal();
+        });
+
+        document.getElementById('grade-report-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!activeReportGrade || !sessionData?.token) return;
+
+            const expectedInput = document.getElementById('report-expected-input');
+            const commentInput = document.getElementById('report-comment-input');
+            const errBox = document.getElementById('report-form-error');
+            const okBox = document.getElementById('report-form-success');
+            const submitBtn = document.getElementById('submit-report-btn');
+
+            const max = Number(activeReportGrade.score_max) > 0 ? Number(activeReportGrade.score_max) : 20;
+            const expectedScore = parseFloat(String(expectedInput.value).replace(',', '.'));
+            const assignId = activeReportGrade.assignments?.id || activeReportGrade.assignment_id;
+
+            errBox.classList.add('hidden');
+            okBox.classList.add('hidden');
+
+            if (!Number.isFinite(expectedScore) || expectedScore < 0 || expectedScore > max) {
+                errBox.textContent = `Veuillez saisir une note valide entre 0 et ${max}.`;
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            const originalLabel = submitBtn.textContent;
+            submitBtn.textContent = t('reportSending') || 'Envoi...';
+
+            try {
+                const { res, data } = await fetchJsonWithTimeout('/api/student/grade-reports', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${sessionData.token}`
+                    },
+                    body: JSON.stringify({
+                        assignmentId: assignId,
+                        expectedScore,
+                        comment: commentInput.value.trim()
+                    })
+                });
+
+                if (!res.ok) throw new Error(data?.error || 'Erreur lors de l\'envoi.');
+
+                if (data?.report) {
+                    allGradeReports = [
+                        data.report,
+                        ...allGradeReports.filter(r => r.id !== data.report.id)
+                    ];
+                }
+                renderFilteredView();
+                okBox.textContent = t('reportSentSuccess') || 'Demande envoyée au professeur.';
+                okBox.classList.remove('hidden');
+                setTimeout(() => closeGradeReportModal(), 900);
+            } catch (err) {
+                errBox.textContent = err.message || 'Erreur réseau.';
+                errBox.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalLabel;
+            }
+        });
 
         function attachBottomSheetBehavior(modalEl, contentEl, closeFn) {
             if (!modalEl || !contentEl) return;
