@@ -12,8 +12,33 @@ function shallowEqual(a, b) {
 const local = localStorageAdapter();
 const remote = supabaseAdapter();
 
+const USER_SCOPED_KEYS = [
+  'corrections-data',
+  'corrections-export-config-v1',
+  'corrections-remarks-overrides-v1',
+  'corrections-teacher-remarks-library-v1',
+  'summary-assignment-order'
+];
+
+function ensureUserIsolation() {
+  try {
+    const currentUserId = window.currentUser?.id || '';
+    if (!currentUserId) return;
+    const lastUserId = localStorage.getItem('corrections-last-user-id') || '';
+    if (lastUserId && lastUserId !== currentUserId) {
+      console.log('[Store] Account switch detected, clearing previous user localStorage');
+      USER_SCOPED_KEYS.forEach(k => localStorage.removeItem(k));
+      if (typeof window.invalidateDashboardCache === 'function') {
+        window.invalidateDashboardCache();
+      }
+    }
+    localStorage.setItem('corrections-last-user-id', currentUserId);
+  } catch (_) {}
+}
+
 export const store = {
   async load() {
+    ensureUserIsolation();
     const localData = local.load();
     try {
       // Priorité au chargement distant pour éviter d'écraser des données plus récentes

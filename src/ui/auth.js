@@ -208,8 +208,28 @@ export async function register(userData) {
     }
 }
 
+const USER_LOCAL_KEYS = [
+    'corrections-data',
+    'corrections-export-config-v1',
+    'corrections-remarks-overrides-v1',
+    'corrections-teacher-remarks-library-v1',
+    'summary-assignment-order',
+    'corrections-last-user-id'
+];
+
+export function clearUserLocalData() {
+    try {
+        USER_LOCAL_KEYS.forEach(k => localStorage.removeItem(k));
+        if (window.data) window.data = { students: [], assignments: [], grades: {} };
+        if (typeof window.invalidateDashboardCache === 'function') {
+            window.invalidateDashboardCache();
+        }
+    } catch (_) {}
+}
+
 export async function logout() {
     try {
+        clearUserLocalData();
         await supabase.auth.signOut();
         document.cookie = "auth_token=; path=/; max-age=0; SameSite=Lax; Secure";
         window.location.href = '/login.html';

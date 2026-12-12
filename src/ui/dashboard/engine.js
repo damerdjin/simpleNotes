@@ -10,15 +10,20 @@ const DashboardEngine = {
 
     async loadGradeConfigs() {
         const { year } = this._getFilters();
-        const cacheKey = `${year}_all`;
+        const userId = window.currentUser?.id || '';
+        const cacheKey = `${userId}_${year}_all`;
         if (this._gradeConfigsCache && this._gradeConfigsCacheKey === cacheKey) {
             return this._gradeConfigsCache;
         }
         try {
-            const { data, error } = await supabase
+            let query = supabase
                 .from('grade_calculation_configs')
                 .select('class_name, subject, trimester, average_all, average_comp, average_cc, average_dev, average_tp, min_all, max_all, min_comp, max_comp, min_dev, max_dev, is_published, cc_assignment_id, comp_assignment_id, tp_assignment_id, devoir1_config, devoir2_config, out_max')
                 .eq('academic_year', year);
+            if (userId) {
+                query = query.eq('user_id', userId);
+            }
+            const { data, error } = await query;
             if (error) throw error;
             this._gradeConfigsCache = data || [];
             this._gradeConfigsCacheKey = cacheKey;

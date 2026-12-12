@@ -48,6 +48,7 @@ export function supabaseAdapter() {
           return data.data;
         } else {
           console.log('[SupabaseAdapter] No data found in Supabase for this user/year');
+          return { students: [], assignments: [], grades: {} };
         }
       } catch (err) {
         console.warn('[SupabaseAdapter] Remote load failed, falling back to local storage:', err.message);
