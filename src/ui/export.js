@@ -205,11 +205,27 @@ import { supabase } from './supabase-client.js';
         const cfg = exportPrepConfig.byClass[key];
 
         // --- TYPE AUTO-MAPPING (filtered by subject) ---
-        if (typeof getAssignmentsForClass === 'function') {
+        if (typeof getAssignmentsForClass === 'function' && (getData()?.assignments || []).length > 0) {
             const allAssigns = getAssignmentsForClass(className).filter(a => !subject || (a.subject || a.assignment_subject) === subject);
-            if (!cfg.ccAssignmentId) cfg.ccAssignmentId = allAssigns.find(a => a.type === 'cc')?.id || '';
-            if (!cfg.tpAssignmentId) cfg.tpAssignmentId = allAssigns.find(a => a.type === 'tp')?.id || '';
-            if (!cfg.compAssignmentId) cfg.compAssignmentId = allAssigns.find(a => a.type === 'comp')?.id || '';
+            const validIds = new Set(allAssigns.map(a => a.id));
+            let changed = false;
+
+            if (!cfg.ccAssignmentId || !validIds.has(cfg.ccAssignmentId)) {
+                const nextCc = allAssigns.find(a => a.type === 'cc')?.id || '';
+                if (cfg.ccAssignmentId !== nextCc) { cfg.ccAssignmentId = nextCc; changed = true; }
+            }
+            if (!cfg.tpAssignmentId || !validIds.has(cfg.tpAssignmentId)) {
+                const nextTp = allAssigns.find(a => a.type === 'tp')?.id || '';
+                if (cfg.tpAssignmentId !== nextTp) { cfg.tpAssignmentId = nextTp; changed = true; }
+            }
+            if (!cfg.compAssignmentId || !validIds.has(cfg.compAssignmentId)) {
+                const nextComp = allAssigns.find(a => a.type === 'comp')?.id || '';
+                if (cfg.compAssignmentId !== nextComp) { cfg.compAssignmentId = nextComp; changed = true; }
+            }
+
+            if (changed) {
+                window.saveExportPrepConfig();
+            }
         }
 
         return cfg;
@@ -1728,15 +1744,16 @@ import { supabase } from './supabase-client.js';
             const savedConfig = await window.loadExportPrepFromSupabase();
             if (savedConfig) {
                 let changed = false;
-                if (savedConfig.cc_assignment_id && savedConfig.cc_assignment_id !== cfg.ccAssignmentId) {
+                const validAssignIds = new Set((getData()?.assignments || []).map(a => a.id));
+                if (savedConfig.cc_assignment_id && validAssignIds.has(savedConfig.cc_assignment_id) && savedConfig.cc_assignment_id !== cfg.ccAssignmentId) {
                     cfg.ccAssignmentId = savedConfig.cc_assignment_id;
                     changed = true;
                 }
-                if (savedConfig.comp_assignment_id && savedConfig.comp_assignment_id !== cfg.compAssignmentId) {
+                if (savedConfig.comp_assignment_id && validAssignIds.has(savedConfig.comp_assignment_id) && savedConfig.comp_assignment_id !== cfg.compAssignmentId) {
                     cfg.compAssignmentId = savedConfig.comp_assignment_id;
                     changed = true;
                 }
-                if (savedConfig.tp_assignment_id && savedConfig.tp_assignment_id !== cfg.tpAssignmentId) {
+                if (savedConfig.tp_assignment_id && validAssignIds.has(savedConfig.tp_assignment_id) && savedConfig.tp_assignment_id !== cfg.tpAssignmentId) {
                     cfg.tpAssignmentId = savedConfig.tp_assignment_id;
                     changed = true;
                 }
