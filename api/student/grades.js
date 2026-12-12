@@ -164,6 +164,10 @@ async function handleGradeReports(req, studentId, res) {
             return res.status(403).json({ error: 'Ce devoir n\'est pas accessible.' });
         }
 
+        if (simplify(assignRow.academic_year) !== simplify(getCurrentAcademicYear())) {
+            return res.status(403).json({ error: 'Les réclamations ne sont autorisées que pour l\'année scolaire en cours.' });
+        }
+
         const scoreMax = Number(gradeRow.score_max) > 0 ? Number(gradeRow.score_max) : 20;
         if (expectedScore > scoreMax) {
             return res.status(400).json({ error: `La note ne peut pas dépasser ${scoreMax}.` });
@@ -177,13 +181,19 @@ async function handleGradeReports(req, studentId, res) {
             .eq('id', gradeRow.student_id)
             .maybeSingle();
 
-        const { data: existingPending } = await supabase
+        const { data: existingReports } = await supabase
             .from('grade_reports')
-            .select('id')
+            .select('id, status')
             .eq('student_id', gradeRow.student_id)
             .eq('assignment_id', assignmentId)
-            .eq('status', 'pending')
-            .maybeSingle();
+            .order('created_at', { ascending: false });
+
+        const resolvedReport = (existingReports || []).find(r => r.status === 'approved' || r.status === 'rejected');
+        if (resolvedReport) {
+            return res.status(403).json({ error: 'Une décision a déjà été prise pour ce devoir. Nouvelle demande impossible.' });
+        }
+
+        const existingPending = (existingReports || []).find(r => r.status === 'pending');
 
         if (existingPending) {
             const { data: updated, error: updateErr } = await supabase

@@ -583,6 +583,7 @@
                             <p class="font-black text-lg text-orange-700" id="detail-min">--</p>
                         </div>
                     </div>
+                    <div id="detail-report-status" class="hidden p-3.5 rounded-2xl text-xs font-semibold border"></div>
                 </div>
 
                 <button id="detail-report-btn" type="button"
@@ -1521,6 +1522,16 @@
             // Sort to ensure chronological (recent first)
             filteredGrades.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
 
+            const isCurrentYearActive = (() => {
+                const meta = getActiveYearMeta();
+                if (meta && typeof meta.isCurrent === 'boolean') return meta.isCurrent;
+                const now = new Date();
+                const m = now.getMonth() + 1;
+                const y = now.getFullYear();
+                const expected = m >= 9 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+                return !currentAcademicYear || currentAcademicYear.replace(/\s+/g, '') === expected;
+            })();
+
             // Helper to render grades
             const renderGradesHtml = (gradesToRender) => {
                 return gradesToRender.map((grade, index) => {
@@ -1542,6 +1553,8 @@
                     const date = new Date(assignment.date || grade.updated_at).toLocaleDateString();
                     const assignId = assignment.id || grade.assignment_id;
                     const report = allGradeReports.find(r => r.assignment_id === assignId);
+                    const isResolved = report && (report.status === 'approved' || report.status === 'rejected');
+                    const canReport = isCurrentYearActive && !isResolved;
 
                     let reportBadgeHtml = '';
                     if (report) {
@@ -1570,12 +1583,14 @@
                                 <h3 class="text-sm font-bold text-gray-800 truncate">${escapeHtml(assignment.title || assignment.name || 'Devoir')}</h3>
                                 <p class="text-[11px] text-gray-500">${escapeHtml(type)}</p>
                             </div>
+                            ${canReport ? `
                             <button type="button"
                                 onclick="event.stopPropagation(); window.openGradeReportModal(${escapeJsArg(grade.id)})"
                                 title="${escapeHtml(t('reportGradeBtn') || 'Signaler une erreur')}"
                                 class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition ${report?.status === 'pending' ? 'bg-amber-50 text-amber-600 border border-amber-200' : 'bg-gray-50 text-gray-400 hover:bg-amber-50 hover:text-amber-600 border border-gray-100'}">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>
                             </button>
+                            ` : ''}
                             <div class="text-gray-300 shrink-0">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                             </div>
@@ -1976,12 +1991,42 @@
                 commentEl.textContent = '';
             }
 
+            const assignId = assignment?.id || grade.assignment_id;
+            const existingReport = allGradeReports.find(r => r.assignment_id === assignId);
+            const isResolved = existingReport && (existingReport.status === 'approved' || existingReport.status === 'rejected');
+            const metaYear = getActiveYearMeta();
+            const isCurrentYear = metaYear ? !!metaYear.isCurrent : true;
+
+            const reportStatusEl = document.getElementById('detail-report-status');
+            if (reportStatusEl) {
+                reportStatusEl.classList.add('hidden');
+                reportStatusEl.classList.remove('bg-amber-50', 'border-amber-200', 'text-amber-800', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-rose-50', 'border-rose-200', 'text-rose-800');
+                if (existingReport) {
+                    reportStatusEl.classList.remove('hidden');
+                    if (existingReport.status === 'pending') {
+                        reportStatusEl.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+                        reportStatusEl.textContent = `⏳ Demande de rectification en attente (${existingReport.expected_score}/${grade.score_max || 20}).`;
+                    } else if (existingReport.status === 'approved') {
+                        reportStatusEl.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+                        reportStatusEl.textContent = `✓ Demande validée par le professeur (${existingReport.expected_score}/${grade.score_max || 20}).`;
+                    } else {
+                        reportStatusEl.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+                        reportStatusEl.textContent = `✕ Demande refusée par le professeur${existingReport.teacher_comment ? ` : ${existingReport.teacher_comment}` : '.'}`;
+                    }
+                }
+            }
+
             const reportBtn = document.getElementById('detail-report-btn');
             if (reportBtn) {
-                reportBtn.onclick = () => {
-                    closeGradeDetails();
-                    setTimeout(() => window.openGradeReportModal(grade.id), 220);
-                };
+                if (isCurrentYear && !isResolved) {
+                    reportBtn.classList.remove('hidden');
+                    reportBtn.onclick = () => {
+                        closeGradeDetails();
+                        setTimeout(() => window.openGradeReportModal(grade.id), 220);
+                    };
+                } else {
+                    reportBtn.classList.add('hidden');
+                }
             }
 
             // Show Modal
