@@ -28,6 +28,24 @@ import * as gradesSvc from '../services/grades.service.js';
         return num.toFixed(2).padStart(5, '0');
     };
 
+    const getVisibilityIcon = (isVisible, sizeClass = 'w-3 h-3') => isVisible
+        ? `<svg class="${sizeClass} shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>`
+        : `<svg class="${sizeClass} shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>`;
+
+    const getVisibilityBadge = (a, compact = false) => {
+        const t = getTranslations()?.[getLang()] || {};
+        const visible = !!a?.isVisible;
+        const label = visible ? (t.visibleToStudents || 'Visible') : (t.hiddenFromStudents || 'Caché');
+        const title = visible ? (t.visibleToStudentsTitle || 'Visible par les élèves') : (t.hiddenFromStudentsTitle || 'Caché aux élèves');
+        if (compact) {
+            return `<span class="inline-flex items-center align-middle ms-1 ${visible ? 'text-emerald-600' : 'text-slate-400'}" title="${title}">${getVisibilityIcon(visible, 'w-3.5 h-3.5')}</span>`;
+        }
+        const cls = visible
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-slate-100 text-slate-500 border-slate-200';
+        return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wide ${cls}" title="${title}">${getVisibilityIcon(visible)}<span>${label}</span></span>`;
+    };
+
     const calculateMedian = (values) => {
         if (!values || values.length === 0) return null;
         const sorted = [...values].sort((a, b) => a - b);
@@ -254,10 +272,10 @@ import * as gradesSvc from '../services/grades.service.js';
             const tags = allRelevantAssignments.map(a => {
                 const selected = summaryAssignmentFilter.has(a.id);
                 const classColor = window.getClassColor ? window.getClassColor(a.className || '') : '#3b82f6';
-                return `<button class="assignment-tag ${selected ? 'selected' : ''} shrink-0"
+                return `<button class="assignment-tag ${selected ? 'selected' : ''} shrink-0 inline-flex items-center gap-1"
                         onclick="toggleSummaryAssignmentTag('${a.id}')"
                         style="${selected ? `background-color:${classColor};border-color:${classColor};color:#fff;` : `border-color:${classColor};color:${classColor};`}">
-                        ${a.name}
+                        <span>${a.name}</span>${getVisibilityBadge(a, true)}
                     </button>`;
             }).join('');
             tagContainer.innerHTML = `<div class="flex gap-2 overflow-x-auto pb-1">${tags}</div>`;
@@ -351,8 +369,9 @@ import * as gradesSvc from '../services/grades.service.js';
 
                 gradesHtml += `
                     <div class="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-100">
-                        <div class="min-w-0">
+                        <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
                             <div class="text-xs font-semibold text-slate-700 break-words">${a.name}</div>
+                            ${getVisibilityBadge(a)}
                         </div>
                         <button class="px-2 py-1 rounded-md border text-xs font-bold ${badgeClass} ${isBlocked ? 'cursor-default' : ''}"
                                 ${isBlocked ? '' : `ondblclick="window.makeTotalEditable(this, '${s.id}', '${a.id}', ${max})"`}
@@ -626,11 +645,11 @@ import * as gradesSvc from '../services/grades.service.js';
                          onmouseleave="handleAssignmentDragLeave(event)"
                          ondragleave="handleAssignmentDragLeave(event)"
                          ondrop="handleAssignmentDrop(event, '${a.id}')">
-                        <button class="assignment-tag ${selected ? 'selected' : ''}" 
+                        <button class="assignment-tag ${selected ? 'selected' : ''} inline-flex items-center gap-1" 
                                 onclick="toggleSummaryAssignmentTag('${a.id}')"
                                 style="${selected ? `background-color: ${classColor}; border-color: ${classColor}; color: white;` : `border-color: ${classColor}; color: ${classColor};`}"
                                 title="${t.dragToReorder || 'Glisser pour réorganiser'}">
-                            ${a.name}
+                            <span>${a.name}</span>${getVisibilityBadge(a, true)}
                         </button>
                     </div>`;
             }).join('');
@@ -675,7 +694,7 @@ import * as gradesSvc from '../services/grades.service.js';
                     assignmentHeaderRow += `<th class="p-2 text-center bg-slate-50 text-xs sm:text-sm font-semibold border-s border-slate-200 whitespace-nowrap">${exLabel}<br><span class="text-[10px] text-slate-500">/${window.getExerciseMaxPoints(ex)}</span></th>`;
                 });
             }
-            assignmentHeaderRow += `<th class="p-3 text-center bg-slate-100 font-bold cursor-pointer select-none border-s border-slate-200 whitespace-nowrap" onclick="toggleSummarySort('assignment-${a.id}')">${a.name}<br><span class="text-xs text-slate-500">/${window.getAssignmentMaxPoints(a)}</span></th>`;
+            assignmentHeaderRow += `<th class="p-3 text-center bg-slate-100 font-bold cursor-pointer select-none border-s border-slate-200 whitespace-nowrap" onclick="toggleSummarySort('assignment-${a.id}')">${a.name}<br><span class="text-xs text-slate-500">/${window.getAssignmentMaxPoints(a)}</span><div class="mt-1">${getVisibilityBadge(a)}</div></th>`;
         });
 
         let rows = filteredStudents.map(s => {
@@ -1307,11 +1326,11 @@ import * as gradesSvc from '../services/grades.service.js';
                              onmouseleave="handleAssignmentDragLeave(event)"
                              ondragleave="handleAssignmentDragLeave(event)"
                              ondrop="handleAssignmentDrop(event, '${a.id}')">
-                            <button class="assignment-tag ${selected ? 'selected' : ''}" 
+                            <button class="assignment-tag ${selected ? 'selected' : ''} inline-flex items-center gap-1" 
                                     onclick="toggleSummaryAssignmentTag('${a.id}')"
                                     style="${selected ? `background-color: ${classColor}; border-color: ${classColor}; color: white;` : `border-color: ${classColor}; color: ${classColor};`}"
                                     title="${t.dragToReorder || 'Glisser pour réorganiser'}">
-                                ${a.name}
+                                <span>${a.name}</span>${getVisibilityBadge(a, true)}
                             </button>
                         </div>`;
                 });
@@ -1362,7 +1381,7 @@ import * as gradesSvc from '../services/grades.service.js';
                 }
                 const isBlocked = window.isTrimesterBlocked && window.isTrimesterBlocked(a.trimester, a.academicYear);
                 const assignmentLabel = isBlocked ? `🔒 ${a.name}` : a.name;
-                assignmentHeaderRow += `<th class="p-3 text-center bg-slate-100 font-bold cursor-pointer select-none border-l border-slate-200" onclick="toggleSummarySort('assignment-${a.id}')">${assignmentLabel}<br><span class="text-xs text-slate-500">/${window.getAssignmentMaxPoints(a)}</span></th>`;
+                assignmentHeaderRow += `<th class="p-3 text-center bg-slate-100 font-bold cursor-pointer select-none border-l border-slate-200" onclick="toggleSummarySort('assignment-${a.id}')">${assignmentLabel}<br><span class="text-xs text-slate-500">/${window.getAssignmentMaxPoints(a)}</span><div class="mt-1">${getVisibilityBadge(a)}</div></th>`;
             });
 
             const rows = classStudents.map(s => {
@@ -1673,11 +1692,11 @@ import * as gradesSvc from '../services/grades.service.js';
                          onmouseleave="handleAssignmentDragLeave(event)"
                          ondragleave="handleAssignmentDragLeave(event)"
                          ondrop="handleAssignmentDrop(event, '${a.id}')">
-                        <button class="assignment-tag ${selected ? 'selected' : ''}" 
+                        <button class="assignment-tag ${selected ? 'selected' : ''} inline-flex items-center gap-1" 
                                 onclick="toggleSummaryAssignmentTag('${a.id}')"
                                 style="${selected ? `background-color: ${classColor}; border-color: ${classColor}; color: white;` : `border-color: ${classColor}; color: ${classColor};`}"
                                 title="${t.dragToReorder || 'Glisser pour réorganiser'}">
-                            ${a.name} <span class="text-xs opacity-70">(${a.className || '?'})</span>
+                            <span>${a.name}</span> <span class="text-xs opacity-70">(${a.className || '?'})</span>${getVisibilityBadge(a, true)}
                         </button>
                     </div>`;
             }).join('');
@@ -1745,6 +1764,7 @@ import * as gradesSvc from '../services/grades.service.js';
         onclick="toggleSummarySort('assignment-${a.id}')">
         ${assignmentLabel} ${isSorted ? (summarySort.direction === 'asc' ? '↑' : '↓') : ''}
         <br><span class="text-xs font-normal">/${window.getAssignmentMaxPoints(a)}</span>
+        <div class="mt-1">${getVisibilityBadge(a)}</div>
     </th>`;
             }
             html += `</tr></thead>`;
