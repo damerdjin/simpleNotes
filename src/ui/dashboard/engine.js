@@ -603,6 +603,39 @@ const DashboardEngine = {
             }
         });
         return ranges;
+    },
+
+    async loadStudentLogins() {
+        const { year } = this._getFilters();
+        const teacherClasses = new Set(this.getClasses().map(c => c.trim()));
+        try {
+            let query = supabase
+                .from('students')
+                .select('id, first_name, last_name, class_name, last_login_at, status, academic_year')
+                .neq('status', 'archived');
+            if (year) query = query.eq('academic_year', year);
+
+            const { data, error } = await query;
+            if (error) throw error;
+
+            return (data || [])
+                .filter(s => teacherClasses.size === 0 || teacherClasses.has((s.class_name || '').trim()))
+                .map(s => ({
+                    id: s.id,
+                    name: `${s.last_name || ''} ${s.first_name || ''}`.trim() || s.id,
+                    className: (s.class_name || '').trim(),
+                    lastLoginAt: s.last_login_at || null
+                }));
+        } catch (err) {
+            return (getData()?.students || [])
+                .filter(s => s.status !== 'archived' && this._isStudentInYear(s))
+                .map(s => ({
+                    id: s.id,
+                    name: s.name || `${s.lastName || ''} ${s.firstName || ''}`.trim() || s.id,
+                    className: (s.className || '').trim(),
+                    lastLoginAt: s.last_login_at || null
+                }));
+        }
     }
 };
 

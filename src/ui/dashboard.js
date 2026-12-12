@@ -2,6 +2,7 @@ import { DashboardEngine } from './dashboard/engine.js';
 import { Charts, Icons } from './dashboard/charts.js';
 import { triggerDashboardAnimations } from './dashboard/animations.js';
 import { renderKPICard, renderDonutLegend, getTypeBadgeClass } from './dashboard/components.js';
+import { escapeHtml } from './sanitize.js';
 
 window.DashboardEngine = DashboardEngine;
 window.DashboardCharts = Charts;
@@ -34,7 +35,11 @@ window.renderDashboard = async function() {
     const container = document.getElementById('dashboard-content');
     if (!container) return;
 
-    await DashboardEngine.loadGradeConfigs();
+    const [, studentLogins] = await Promise.all([
+        DashboardEngine.loadGradeConfigs(),
+        DashboardEngine.loadStudentLogins()
+    ]);
+    window._dashStudentLogins = studentLogins;
 
     const classes = DashboardEngine.getClasses();
     const genderStats = DashboardEngine.getGenderStats();
@@ -448,6 +453,40 @@ window.renderDashboard = async function() {
                 </div>
             </div>
         </div>
+
+        <!-- CONNEXIONS ÉLÈVES -->
+        <div data-dash-view="logins" class="dash-section bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sm:p-6 mb-6" style="animation-delay:0ms">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Dernières connexions élèves</h3>
+                        <p id="dash-logins-summary" class="text-xs text-slate-400 font-medium"></p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="dash-logins-class" onchange="window._renderDashboardLogins()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-blue-400">
+                        <option value="">Toutes les classes</option>
+                        ${classes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+                    </select>
+                    <select id="dash-logins-status" onchange="window._renderDashboardLogins()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-blue-400">
+                        <option value="all">Tous les élèves</option>
+                        <option value="connected">Déjà connectés</option>
+                        <option value="never">Jamais connectés</option>
+                    </select>
+                    <select id="dash-logins-sort" onchange="window._renderDashboardLogins()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-blue-400">
+                        <option value="recent">Plus récentes d'abord</option>
+                        <option value="oldest">Plus anciennes d'abord</option>
+                        <option value="class">Trier par classe</option>
+                        <option value="name">Trier par nom (A-Z)</option>
+                    </select>
+                    <input id="dash-logins-search" type="text" oninput="window._renderDashboardLogins()" placeholder="Rechercher un élève..." class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-blue-400 w-44">
+                </div>
+            </div>
+            <div id="dash-logins-table" class="overflow-x-auto"></div>
+        </div>
     `;
 
     // Trigger animations
@@ -457,6 +496,7 @@ window.renderDashboard = async function() {
 
     // Set initial nav state
     setDashView(window._dashActiveView);
+    window._renderDashboardLogins();
 
     // Lazy load Top 5
     const topList = document.getElementById('top-students-list');
@@ -600,6 +640,117 @@ window._updateTopResetBtn = function() {
     const hasFilter = window._topGradeType !== '' || selClass.value !== '' || selLevel.value !== '';
     btn.classList.toggle('hidden', !hasFilter);
     btn.classList.toggle('flex', hasFilter);
+};
+
+window._dashLoginsPage = 1;
+
+window._setDashLoginsPage = function(page) {
+    window._dashLoginsPage = Math.max(1, page);
+    window._renderDashboardLogins(false);
+};
+
+window._renderDashboardLogins = function(resetPage = true) {
+    if (resetPage) window._dashLoginsPage = 1;
+    const tableBox = document.getElementById('dash-logins-table');
+    const summaryEl = document.getElementById('dash-logins-summary');
+    if (!tableBox) return;
+
+    const rows = Array.isArray(window._dashStudentLogins) ? [...window._dashStudentLogins] : [];
+    const filterClass = document.getElementById('dash-logins-class')?.value || '';
+    const filterStatus = document.getElementById('dash-logins-status')?.value || 'all';
+    const sortBy = document.getElementById('dash-logins-sort')?.value || 'recent';
+    const search = (document.getElementById('dash-logins-search')?.value || '').trim().toLowerCase();
+
+    let filtered = rows.filter(r => {
+        if (filterClass && r.className !== filterClass) return false;
+        if (filterStatus === 'connected' && !r.lastLoginAt) return false;
+        if (filterStatus === 'never' && r.lastLoginAt) return false;
+        if (search && !r.name.toLowerCase().includes(search) && !r.className.toLowerCase().includes(search)) return false;
+        return true;
+    });
+
+    filtered.sort((a, b) => {
+        const ta = a.lastLoginAt ? new Date(a.lastLoginAt).getTime() : null;
+        const tb = b.lastLoginAt ? new Date(b.lastLoginAt).getTime() : null;
+        if (sortBy === 'recent') {
+            if (ta === null && tb === null) return a.name.localeCompare(b.name, 'fr');
+            if (ta === null) return 1;
+            if (tb === null) return -1;
+            return tb - ta;
+        }
+        if (sortBy === 'oldest') {
+            if (ta === null && tb === null) return a.name.localeCompare(b.name, 'fr');
+            if (ta === null) return 1;
+            if (tb === null) return -1;
+            return ta - tb;
+        }
+        if (sortBy === 'class') {
+            const cmp = a.className.localeCompare(b.className, 'fr', { numeric: true });
+            return cmp !== 0 ? cmp : a.name.localeCompare(b.name, 'fr');
+        }
+        return a.name.localeCompare(b.name, 'fr');
+    });
+
+    const totalCount = rows.filter(r => !filterClass || r.className === filterClass).length;
+    const connectedCount = rows.filter(r => (!filterClass || r.className === filterClass) && !!r.lastLoginAt).length;
+    if (summaryEl) {
+        summaryEl.textContent = `${connectedCount} connecté(s) sur ${totalCount} élève(s)`;
+    }
+
+    if (filtered.length === 0) {
+        tableBox.innerHTML = '<div class="text-center py-8 text-slate-400 text-sm">Aucun élève trouvé pour ces filtres</div>';
+        return;
+    }
+
+    const pageSize = 15;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const currentPage = Math.min(Math.max(1, window._dashLoginsPage || 1), totalPages);
+    window._dashLoginsPage = currentPage;
+    const startIdx = (currentPage - 1) * pageSize;
+    const pageRows = filtered.slice(startIdx, startIdx + pageSize);
+
+    const lang = window.currentLanguage || 'fr';
+    const locale = lang === 'ar' ? 'ar-DZ' : (lang === 'en' ? 'en-GB' : 'fr-FR');
+
+    tableBox.innerHTML = `
+        <table class="w-full text-sm border-collapse">
+            <thead>
+                <tr class="border-b border-slate-200 bg-slate-50/80 text-slate-600 text-xs uppercase">
+                    <th class="p-3 text-start font-bold">Élève</th>
+                    <th class="p-3 text-start font-bold">Classe</th>
+                    <th class="p-3 text-start font-bold">Dernière connexion</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${pageRows.map(s => {
+                    const dateStr = s.lastLoginAt
+                        ? new Date(s.lastLoginAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                        : null;
+                    return `
+                        <tr class="border-b border-slate-100 hover:bg-slate-50/70 transition-colors">
+                            <td class="p-3 font-semibold text-slate-800">${escapeHtml(s.name)}</td>
+                            <td class="p-3 text-slate-600">${escapeHtml(s.className)}</td>
+                            <td class="p-3">
+                                ${dateStr
+                                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>${escapeHtml(dateStr)}</span>`
+                                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-500">Jamais connecté</span>`}
+                            </td>
+                        </tr>
+                    `;
+                }).join('')}
+            </tbody>
+        </table>
+        ${totalPages > 1 ? `
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-2 border-t border-slate-100 text-xs text-slate-500">
+            <div>Affichage <span class="font-bold text-slate-700">${startIdx + 1}–${Math.min(startIdx + pageSize, filtered.length)}</span> sur <span class="font-bold text-slate-700">${filtered.length}</span> élève(s)</div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="window._setDashLoginsPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition">Précédent</button>
+                <span class="px-2 font-bold text-slate-700">Page ${currentPage} / ${totalPages}</span>
+                <button type="button" onclick="window._setDashLoginsPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition">Suivant</button>
+            </div>
+        </div>
+        ` : ''}
+    `;
 };
 
 console.log('[Dashboard] Module loaded');
