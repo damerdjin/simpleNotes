@@ -33,12 +33,14 @@ async function handler(req, res) {
 
         let student = students[0];
 
+        let previousLastLoginAt = null;
+
         // Résolution multi-années : privilégier la fiche de l'année scolaire la plus récente
         // et hériter d'un mot de passe personnalisé défini sur une année précédente du même établissement.
         if (student.school_id) {
             const { data: allYearRows, error: yearRowsErr } = await supabase
                 .from('students')
-                .select('id, first_name, last_name, class_name, academic_year, birthdate, school_id, custom_password, status, created_at')
+                .select('id, first_name, last_name, class_name, academic_year, birthdate, school_id, custom_password, status, created_at, last_login_at')
                 .eq('nin', String(nin).trim())
                 .eq('school_id', student.school_id)
                 .order('academic_year', { ascending: false })
@@ -55,6 +57,10 @@ async function handler(req, res) {
                 });
                 const latest = sorted[0];
                 const inheritedPwd = latest.custom_password || sorted.find(r => r.custom_password)?.custom_password || null;
+                previousLastLoginAt = sorted
+                    .map(r => r.last_login_at)
+                    .filter(Boolean)
+                    .sort((a, b) => new Date(b) - new Date(a))[0] || null;
                 student = { ...latest, custom_password: inheritedPwd };
             }
         }
@@ -103,6 +109,15 @@ async function handler(req, res) {
 
         console.log('[Student Login] Authentification réussie !');
 
+        // Enregistrer la date de connexion actuelle (tout en renvoyant l'ancienne)
+        const { error: lastLoginErr } = await supabase
+            .from('students')
+            .update({ last_login_at: new Date().toISOString() })
+            .eq('id', student.id);
+        if (lastLoginErr) {
+            console.warn('[Student Login] Impossible de mettre à jour last_login_at:', lastLoginErr.message);
+        }
+
         // Créer un token
         const token = jwt.sign(
             {
@@ -130,7 +145,8 @@ async function handler(req, res) {
                 id: student.id,
                 name: `${student.last_name} ${student.first_name}`,
                 className: student.class_name,
-                academicYear: student.academic_year
+                academicYear: student.academic_year,
+                lastLoginAt: previousLastLoginAt
             },
             token // Retourné pour usage localStorage au cas où
         });

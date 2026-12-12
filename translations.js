@@ -39,6 +39,8 @@ window.translations = {
         studentPasswordPlaceholder: "AAAAMMJJ ou votre mot de passe personnalisé",
         // Student Dashboard
         studentSpaceTitle: "Espace Élève",
+        lastLoginLabel: "Dernière connexion",
+        firstLoginLabel: "Première connexion",
         loading: "Chargement...",
         changePassword: "Changer de mot de passe",
         logout: "Se déconnecter",
@@ -552,6 +554,8 @@ window.translations = {
         studentPasswordPlaceholder: "YYYYMMDD or your password",
         // Student Dashboard
         studentSpaceTitle: "Student Space",
+        lastLoginLabel: "Last login",
+        firstLoginLabel: "First login",
         loading: "Loading...",
         changePassword: "Change Password",
         logout: "Logout",
@@ -1055,6 +1059,8 @@ window.translations = {
         studentPasswordPlaceholder: "YYYYMMDD أو كلمة المرور الخاصة بك",
         // Student Dashboard
         studentSpaceTitle: "فضاء التلميذ",
+        lastLoginLabel: "آخر تسجيل دخول",
+        firstLoginLabel: "أول تسجيل دخول",
         loading: "جاري التحميل...",
         changePassword: "تغيير كلمة المرور",
         logout: "تسجيل الخروج",

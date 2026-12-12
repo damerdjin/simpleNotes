@@ -147,6 +147,7 @@ create table if not exists public.students (
   status text default 'active' check (status in ('active', 'archived')), -- Ajout statut pour soft-delete
   is_official boolean default false, -- Distingue les élèves importés (Excel) des manuels
   custom_password text, -- Ajout pour permettre aux élèves de changer de mot de passe
+  last_login_at timestamptz, -- Date/heure de la dernière connexion élève
   
   created_at timestamptz default now(),
   updated_at timestamptz default now()

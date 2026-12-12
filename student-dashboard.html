@@ -218,6 +218,7 @@
                 <p class="text-sm text-emerald-100 truncate" id="student-name" data-translate="loading">Chargement...</p>
                 <span id="header-context-badge" class="hidden shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white backdrop-blur-sm"></span>
             </div>
+            <p id="student-last-login" class="hidden text-[11px] text-emerald-100/90 mt-0.5 truncate"></p>
         </div>
         <div class="flex items-center gap-2">
             <!-- Language Selector -->
@@ -666,6 +667,7 @@
             if (studentName) {
                 studentName.textContent = sessionData.info?.name || '';
             }
+            renderStudentLastLogin();
 
             document.getElementById('logout-btn').addEventListener('click', async () => {
                 try { await fetch('/api/student/logout', { method: 'POST' }); } catch (e) {}
@@ -790,6 +792,7 @@
                     changeLanguage(newLang);
                     document.documentElement.lang = newLang;
                     renderYearSelectorUI();
+                    renderStudentLastLogin();
                     populateFilters();
                     renderFilteredView();
                 });
@@ -1080,6 +1083,39 @@
             if (subjLabel) subjLabel.textContent = t('subjectAll') || 'Toutes les matières';
             renderYearSelectorUI();
             fetchGrades(sessionData.token, targetYear);
+        }
+
+        function renderStudentLastLogin() {
+            const el = document.getElementById('student-last-login');
+            if (!el || !sessionData?.info) return;
+
+            const lang = localStorage.getItem('corrections-language') || 'fr';
+            const dict = window.translations?.[lang] || window.translations?.fr || {};
+            const lastLoginRaw = sessionData.info.lastLoginAt;
+
+            if (!lastLoginRaw) {
+                el.textContent = dict.firstLoginLabel || 'Première connexion';
+                el.classList.remove('hidden');
+                return;
+            }
+
+            const date = new Date(lastLoginRaw);
+            if (Number.isNaN(date.getTime())) {
+                el.classList.add('hidden');
+                return;
+            }
+
+            const locale = lang === 'ar' ? 'ar-DZ' : (lang === 'en' ? 'en-GB' : 'fr-FR');
+            const formatted = date.toLocaleString(locale, {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            const label = dict.lastLoginLabel || 'Dernière connexion';
+            el.textContent = `${label} : ${formatted}`;
+            el.classList.remove('hidden');
         }
 
         function initYearSelector() {
