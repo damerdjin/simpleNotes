@@ -1045,9 +1045,9 @@ window._initTeacherPushBtn = async function() {
     try {
         const swReg = await navigator.serviceWorker.register('/sw.js');
         const isManuallyOff = localStorage.getItem('teacher_push_unsubscribed') === '1';
-        if (Notification.permission === 'granted' && !isManuallyOff) {
-            const sub = await swReg.pushManager.getSubscription();
-            updateTeacherPushBtnUi(!!sub);
+        const sub = await swReg.pushManager.getSubscription();
+        if (Notification.permission === 'granted' && sub && !isManuallyOff) {
+            updateTeacherPushBtnUi(true);
             syncTeacherPushSubscription(swReg).then(ok => updateTeacherPushBtnUi(ok)).catch(() => {});
         } else {
             updateTeacherPushBtnUi(false);

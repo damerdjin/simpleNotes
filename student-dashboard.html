@@ -1328,9 +1328,11 @@
             if (Notification.permission === 'granted') {
                 const existingSub = await swReg.pushManager.getSubscription();
                 const isManuallyOff = localStorage.getItem('push_unsubscribed') === '1';
-                syncHeaderPushUi(!!existingSub && !isManuallyOff);
-                if (!isManuallyOff) {
+                if (existingSub && !isManuallyOff) {
+                    syncHeaderPushUi(true);
                     subscribeStudentPush(swReg).then((ok) => syncHeaderPushUi(ok)).catch(() => {});
+                } else {
+                    syncHeaderPushUi(false);
                 }
             } else {
                 syncHeaderPushUi(false);
