@@ -1,5 +1,6 @@
 import { supabase, allowCors } from '../_lib/supabase.js';
 import { getJwtSecret, parseJsonBody } from '../_lib/utils.js';
+import { getExerciseMaxPoints, hasAnyGradeForExercise, getStudentExerciseTotal } from '../../src/services/grades.service.js';
 import jwt from 'jsonwebtoken';
 
 async function handler(req, res) {
@@ -350,26 +351,72 @@ async function handleRegularGrades(studentId, requestedYear, res) {
         ? allRawGrades.filter(g => simplify(g.academic_year || g._studentRecordYear) === simplify(activeYear))
         : allRawGrades;
 
-    const formattedGrades = filteredRawGrades.map(g => ({
-        id: g.id,
-        score_final: g.score_final,
-        score_max: g.score_max,
-        updated_at: g.updated_at,
-        grade_date: g.grade_date,
-        comments: g.comments,
-        class_avg: g.class_avg,
-        class_max: g.class_max,
-        class_min: g.class_min,
-        assignments: {
-            id: g.assignment_id,
-            name: g.assignment_name,
-            subject: g.assignment_subject,
-            trimester: g.assignment_trimester,
-            academic_year: g.academic_year || g._studentRecordYear || activeYear,
-            type: g.assignment_type || 'devoir',
-            is_visible: true
+    // Charger score_details et config des devoirs pour afficher le détail par exercice
+    const gradeIds = [...new Set(filteredRawGrades.map(g => g.id).filter(Boolean))];
+    const assignmentIds = [...new Set(filteredRawGrades.map(g => g.assignment_id).filter(Boolean))];
+    const detailsMap = new Map();
+    const configMap = new Map();
+
+    if (gradeIds.length > 0 && assignmentIds.length > 0) {
+        const [detailsRes, configsRes] = await Promise.all([
+            supabase.from('grades').select('id, score_details').in('id', gradeIds),
+            supabase.from('assignments').select('id, config').in('id', assignmentIds)
+        ]);
+        if (!detailsRes.error && Array.isArray(detailsRes.data)) {
+            detailsRes.data.forEach(r => detailsMap.set(r.id, r.score_details || {}));
         }
-    }));
+        if (!configsRes.error && Array.isArray(configsRes.data)) {
+            configsRes.data.forEach(r => configMap.set(r.id, r.config || {}));
+        }
+    }
+
+    const formattedGrades = filteredRawGrades.map(g => {
+        const scoreDetails = detailsMap.get(g.id) || {};
+        const config = configMap.get(g.assignment_id) || {};
+        const exercises = Array.isArray(config.exercises) ? config.exercises : [];
+        const hasGlobalOverride = scoreDetails.global !== undefined && scoreDetails.global !== null && scoreDetails.global !== '';
+
+        let exerciseBreakdown = [];
+        if (!hasGlobalOverride && exercises.length > 0) {
+            const isSingleTrivial = exercises.length === 1 && (!exercises[0].questions || exercises[0].questions.length === 0) && (!exercises[0].parts || exercises[0].parts.length === 0);
+            if (!isSingleTrivial) {
+                exerciseBreakdown = exercises
+                    .map((ex, idx) => {
+                        const max = getExerciseMaxPoints(ex);
+                        const has = hasAnyGradeForExercise(scoreDetails, ex);
+                        const score = has ? getStudentExerciseTotal(scoreDetails, ex) : null;
+                        return {
+                            name: (ex.name && ex.name !== 'Global') ? ex.name : `Exercice ${idx + 1}`,
+                            score,
+                            max
+                        };
+                    })
+                    .filter(item => item.max > 0);
+            }
+        }
+
+        return {
+            id: g.id,
+            score_final: g.score_final,
+            score_max: g.score_max,
+            updated_at: g.updated_at,
+            grade_date: g.grade_date,
+            comments: g.comments,
+            class_avg: g.class_avg,
+            class_max: g.class_max,
+            class_min: g.class_min,
+            exercise_breakdown: exerciseBreakdown,
+            assignments: {
+                id: g.assignment_id,
+                name: g.assignment_name,
+                subject: g.assignment_subject,
+                trimester: g.assignment_trimester,
+                academic_year: g.academic_year || g._studentRecordYear || activeYear,
+                type: g.assignment_type || 'devoir',
+                is_visible: true
+            }
+        };
+    });
 
     return res.status(200).json({
         success: true,

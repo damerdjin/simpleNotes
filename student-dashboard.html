@@ -360,6 +360,10 @@
 
         <!-- VUE 1 : DASHBOARD (Synthèse) -->
         <div id="view-dashboard">
+            <div id="new-grades-banner" class="hidden mb-4 p-3.5 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl flex items-center gap-3 shadow-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                <p id="new-grades-banner-text" class="text-xs sm:text-sm font-bold text-emerald-800"></p>
+            </div>
             <!-- 2. SECTION MOYENNES FINALES -->
         <div id="final-grades-section" class="hidden mb-8">
             <!-- Header removed to save space, integrated into cards -->
@@ -551,6 +555,12 @@
                 </div>
 
                 <div class="space-y-4 mb-8">
+                    <!-- Détail par exercice -->
+                    <div id="detail-exercises-container" class="hidden bg-gray-50 rounded-2xl p-4 border border-gray-100 shadow-sm">
+                        <p class="text-[11px] font-bold text-gray-500 uppercase mb-3 flex items-center gap-1.5" data-translate="exerciseBreakdownTitle">Détail par exercice</p>
+                        <div id="detail-exercises-list" class="space-y-2.5"></div>
+                    </div>
+
                     <!-- Commentaire prof -->
                     <div id="detail-comment-container"
                         class="hidden bg-gradient-to-r from-indigo-50 to-purple-50 p-4 rounded-2xl border border-indigo-100 shadow-sm">
@@ -1532,6 +1542,26 @@
                 return !currentAcademicYear || currentAcademicYear.replace(/\s+/g, '') === expected;
             })();
 
+            const isNewGrade = (grade) => {
+                const lastLoginRaw = sessionData?.info?.lastLoginAt;
+                if (!lastLoginRaw || !grade?.updated_at) return false;
+                const lastTs = new Date(lastLoginRaw).getTime();
+                const gradeTs = new Date(grade.updated_at).getTime();
+                return Number.isFinite(lastTs) && Number.isFinite(gradeTs) && gradeTs > lastTs;
+            };
+
+            const newGradesBanner = document.getElementById('new-grades-banner');
+            const newGradesBannerText = document.getElementById('new-grades-banner-text');
+            if (newGradesBanner && newGradesBannerText) {
+                const newCount = allGrades.filter(isNewGrade).length;
+                if (newCount > 0 && isCurrentYearActive) {
+                    newGradesBannerText.textContent = `${newCount} ${t('newGradesBannerPrefix') || 'nouvelle(s) note(s) depuis votre dernière connexion'}`;
+                    newGradesBanner.classList.remove('hidden');
+                } else {
+                    newGradesBanner.classList.add('hidden');
+                }
+            }
+
             // Helper to render grades
             const renderGradesHtml = (gradesToRender) => {
                 return gradesToRender.map((grade, index) => {
@@ -1557,6 +1587,9 @@
                     const canReport = isCurrentYearActive && !isResolved;
 
                     let reportBadgeHtml = '';
+                    if (isNewGrade(grade)) {
+                        reportBadgeHtml += `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white shadow-sm">${escapeHtml(t('newGradeBadge') || 'Nouveau')}</span>`;
+                    }
                     if (report) {
                         if (report.status === 'pending') {
                             reportBadgeHtml = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">⏳ ${escapeHtml(report.expected_score)}</span>`;
@@ -1978,6 +2011,35 @@
                 avgEl.textContent = '--';
                 maxEl.textContent = '--';
                 minEl.textContent = '--';
+            }
+
+            // Détail par exercice
+            const exercisesContainer = document.getElementById('detail-exercises-container');
+            const exercisesList = document.getElementById('detail-exercises-list');
+            if (exercisesContainer && exercisesList) {
+                const breakdown = Array.isArray(grade.exercise_breakdown) ? grade.exercise_breakdown : [];
+                if (breakdown.length > 0) {
+                    exercisesList.innerHTML = breakdown.map(ex => {
+                        const hasScore = ex.score !== null && ex.score !== undefined;
+                        const pct = (hasScore && ex.max > 0) ? Math.min(100, Math.max(0, (Number(ex.score) / Number(ex.max)) * 100)) : 0;
+                        const barColor = !hasScore ? 'bg-gray-300' : pct >= 70 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-rose-500';
+                        return `
+                            <div>
+                                <div class="flex items-center justify-between text-xs mb-1">
+                                    <span class="font-bold text-gray-700 truncate">${escapeHtml(ex.name)}</span>
+                                    <span class="font-extrabold text-gray-800 shrink-0 ms-2">${hasScore ? escapeHtml(ex.score) : '--'}<span class="text-gray-400 font-semibold">/${escapeHtml(ex.max)}</span></span>
+                                </div>
+                                <div class="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full ${barColor}" style="width: ${pct}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                    exercisesContainer.classList.remove('hidden');
+                } else {
+                    exercisesList.innerHTML = '';
+                    exercisesContainer.classList.add('hidden');
+                }
             }
 
             // Comment
