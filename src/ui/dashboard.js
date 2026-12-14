@@ -3,7 +3,7 @@ import { Charts, Icons } from './dashboard/charts.js';
 import { triggerDashboardAnimations } from './dashboard/animations.js';
 import { renderKPICard, renderDonutLegend, getTypeBadgeClass } from './dashboard/components.js';
 import { escapeHtml } from './sanitize.js';
-import { notifyStudentsPush } from './supabase-client.js';
+import { notifyStudentsPush, supabase } from './supabase-client.js';
 
 window.DashboardEngine = DashboardEngine;
 window.DashboardCharts = Charts;
@@ -507,6 +507,7 @@ window.renderDashboard = async function() {
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-teacher-push" type="button" onclick="window._toggleTeacherPush()" class="hidden px-3 py-2 rounded-xl text-xs font-bold border transition active:scale-95"></button>
                     <select id="dash-reports-class" onchange="window._renderDashboardReports()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-blue-400">
                         <option value="">Toutes les classes</option>
                         ${classes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
@@ -533,6 +534,7 @@ window.renderDashboard = async function() {
     setDashView(window._dashActiveView);
     window._renderDashboardLogins();
     window._renderDashboardReports();
+    window._initTeacherPushBtn();
 
     // Lazy load Top 5
     const topList = document.getElementById('top-students-list');
@@ -965,6 +967,121 @@ window._rejectGradeReport = async function(reportId) {
         if (window.showToast) window.showToast('Demande refusée.', 'info');
     } catch (err) {
         if (window.showToast) window.showToast('Erreur lors du refus : ' + (err.message || err), 'error');
+    }
+};
+
+function urlBase64ToUint8ArrayDash(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+}
+
+function updateTeacherPushBtnUi(active) {
+    const btn = document.getElementById('btn-teacher-push');
+    if (!btn) return;
+    btn.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200', 'bg-amber-50', 'text-amber-700', 'border-amber-200');
+    if (active) {
+        btn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+        btn.textContent = '🔔 Alertes actives';
+    } else {
+        btn.classList.add('bg-amber-50', 'text-amber-700', 'border-amber-200');
+        btn.textContent = '🔔 Activer les alertes';
+    }
+}
+
+async function syncTeacherPushSubscription(swReg) {
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+    if (!token) return false;
+
+    const keyRes = await fetch('/api/auth/me?action=push-subscribe', {
+        headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const keyData = await keyRes.json().catch(() => ({}));
+    if (!keyRes.ok || !keyData?.publicKey) return false;
+
+    let sub = await swReg.pushManager.getSubscription();
+    if (!sub) {
+        sub = await swReg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8ArrayDash(keyData.publicKey)
+        });
+    }
+
+    const saveRes = await fetch('/api/auth/me?action=push-subscribe', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ subscription: sub.toJSON() })
+    });
+    return saveRes.ok;
+}
+
+window._initTeacherPushBtn = async function() {
+    const btn = document.getElementById('btn-teacher-push');
+    if (!btn) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+
+    try {
+        const swReg = await navigator.serviceWorker.register('/sw.js');
+        const isManuallyOff = localStorage.getItem('teacher_push_unsubscribed') === '1';
+        if (Notification.permission === 'granted' && !isManuallyOff) {
+            const sub = await swReg.pushManager.getSubscription();
+            updateTeacherPushBtnUi(!!sub);
+            syncTeacherPushSubscription(swReg).then(ok => updateTeacherPushBtnUi(ok)).catch(() => {});
+        } else {
+            updateTeacherPushBtnUi(false);
+        }
+    } catch (_) {}
+};
+
+window._toggleTeacherPush = async function() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    try {
+        const swReg = await navigator.serviceWorker.register('/sw.js');
+        const existingSub = await swReg.pushManager.getSubscription();
+        const isManuallyOff = localStorage.getItem('teacher_push_unsubscribed') === '1';
+
+        if (Notification.permission === 'granted' && existingSub && !isManuallyOff) {
+            if (!confirm('Désactiver les notifications de réclamations sur cet appareil ?')) return;
+            const endpoint = existingSub.endpoint;
+            await existingSub.unsubscribe();
+            localStorage.setItem('teacher_push_unsubscribed', '1');
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session?.access_token && endpoint) {
+                await fetch('/api/auth/me?action=push-subscribe', {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${session.access_token}`
+                    },
+                    body: JSON.stringify({ endpoint })
+                }).catch(() => {});
+            }
+            updateTeacherPushBtnUi(false);
+            if (window.showToast) window.showToast('Alertes désactivées.', 'info');
+            return;
+        }
+
+        if (Notification.permission === 'denied') {
+            alert('Les notifications sont bloquées dans votre navigateur. Réactivez-les dans les paramètres du site.');
+            return;
+        }
+
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+            localStorage.removeItem('teacher_push_unsubscribed');
+            const ok = await syncTeacherPushSubscription(swReg);
+            updateTeacherPushBtnUi(ok);
+            if (ok && window.showToast) window.showToast('Alertes réclamations activées !', 'success');
+        }
+    } catch (err) {
+        if (window.showToast) window.showToast('Erreur activation alertes : ' + (err.message || err), 'error');
     }
 };
 

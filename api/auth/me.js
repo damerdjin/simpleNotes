@@ -106,10 +106,71 @@ async function handlePushNotify(req, res) {
   return res.status(200).json({ sent, total: subs.length });
 }
 
+async function handleTeacherPushSubscribe(req, res) {
+  const userId = await resolveTeacherId(req);
+  if (!userId) {
+    return res.status(401).json({ error: 'Not authenticated' });
+  }
+
+  if (req.method === 'GET') {
+    return res.status(200).json({ publicKey: process.env.VAPID_PUBLIC_KEY || '' });
+  }
+
+  if (req.method === 'DELETE') {
+    const body = parseJsonBody(req);
+    const endpoint = String(body.endpoint || '').trim();
+    if (!endpoint) return res.status(400).json({ error: 'Endpoint requis.' });
+
+    await supabase
+      .from('teacher_push_subscriptions')
+      .delete()
+      .eq('endpoint', endpoint)
+      .eq('user_id', userId);
+
+    return res.status(200).json({ success: true });
+  }
+
+  if (req.method === 'POST') {
+    const body = parseJsonBody(req);
+    const sub = body.subscription || body;
+    const endpoint = String(sub?.endpoint || '').trim();
+    const p256dh = String(sub?.keys?.p256dh || '').trim();
+    const auth = String(sub?.keys?.auth || '').trim();
+
+    if (!endpoint || !p256dh || !auth) {
+      return res.status(400).json({ error: 'Abonnement Push invalide.' });
+    }
+
+    const { error } = await supabase
+      .from('teacher_push_subscriptions')
+      .upsert({
+        user_id: userId,
+        endpoint,
+        p256dh,
+        auth,
+        user_agent: String(req.headers['user-agent'] || '').slice(0, 250),
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'endpoint' });
+
+    if (error) {
+      console.error('[Teacher Push] Upsert error:', error.message);
+      return res.status(500).json({ error: 'Impossible d\'enregistrer l\'abonnement.' });
+    }
+
+    return res.status(200).json({ success: true });
+  }
+
+  return res.status(405).json({ error: 'Method not allowed' });
+}
+
 const handler = async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  if (req.method === 'POST' && url.searchParams.get('action') === 'push-notify') {
+  const action = url.searchParams.get('action');
+  if (req.method === 'POST' && action === 'push-notify') {
     return await handlePushNotify(req, res);
+  }
+  if (action === 'push-subscribe') {
+    return await handleTeacherPushSubscribe(req, res);
   }
 
   if (req.method !== 'GET') {

@@ -38,11 +38,12 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = event.notification?.data?.url || '/student-dashboard.html';
+  const targetPath = targetUrl.split('?')[0];
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if (client.url.includes('student-dashboard.html') && 'focus' in client) {
+        if (client.url.includes(targetPath) && 'focus' in client) {
           return client.focus();
         }
       }

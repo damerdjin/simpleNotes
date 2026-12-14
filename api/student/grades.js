@@ -2,6 +2,49 @@ import { supabase, allowCors } from '../_lib/supabase.js';
 import { getJwtSecret, parseJsonBody } from '../_lib/utils.js';
 import { getExerciseMaxPoints, hasAnyGradeForExercise, getStudentExerciseTotal } from '../../src/services/grades.service.js';
 import jwt from 'jsonwebtoken';
+import webpush from 'web-push';
+
+async function notifyTeacherGradeReport(teacherId, { studentName, className, assignmentName, reportedScore, expectedScore, scoreMax }) {
+    try {
+        const publicKey = process.env.VAPID_PUBLIC_KEY;
+        const privateKey = process.env.VAPID_PRIVATE_KEY;
+        if (!publicKey || !privateKey || !teacherId) return;
+
+        const { data: subs } = await supabase
+            .from('teacher_push_subscriptions')
+            .select('id, endpoint, p256dh, auth')
+            .eq('user_id', teacherId);
+
+        if (!subs || subs.length === 0) return;
+
+        webpush.setVapidDetails('mailto:contact@simplenotes.dz', publicKey, privateKey);
+        const payload = JSON.stringify({
+            title: `Réclamation : ${studentName || 'Élève'} (${className || ''})`,
+            body: `${assignmentName} : ${reportedScore} → ${expectedScore} / ${scoreMax}`,
+            url: '/index.html'
+        });
+
+        const expiredIds = [];
+        await Promise.allSettled(
+            subs.map(async (sub) => {
+                try {
+                    await webpush.sendNotification(
+                        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+                        payload
+                    );
+                } catch (err) {
+                    if (err?.statusCode === 404 || err?.statusCode === 410) {
+                        expiredIds.push(sub.id);
+                    }
+                }
+            })
+        );
+
+        if (expiredIds.length > 0) {
+            await supabase.from('teacher_push_subscriptions').delete().in('id', expiredIds);
+        }
+    } catch (_) {}
+}
 
 async function handler(req, res) {
     try {
@@ -181,9 +224,13 @@ async function handleGradeReports(req, studentId, res) {
 
         const { data: studentRow } = await supabase
             .from('students')
-            .select('school_id')
+            .select('school_id, first_name, last_name')
             .eq('id', gradeRow.student_id)
             .maybeSingle();
+
+        const studentFullName = studentRow
+            ? `${studentRow.last_name || ''} ${studentRow.first_name || ''}`.trim()
+            : '';
 
         const { data: existingReports } = await supabase
             .from('grade_reports')
@@ -218,6 +265,15 @@ async function handleGradeReports(req, studentId, res) {
                 return res.status(500).json({ error: 'Erreur lors de la mise à jour du signalement.' });
             }
 
+            await notifyTeacherGradeReport(assignRow.user_id, {
+                studentName: studentFullName,
+                className: assignRow.class_name,
+                assignmentName: assignRow.name || 'Devoir',
+                reportedScore,
+                expectedScore,
+                scoreMax
+            });
+
             return res.status(200).json({ success: true, report: updated });
         }
 
@@ -245,6 +301,15 @@ async function handleGradeReports(req, studentId, res) {
             console.error('[Student Grade Reports] INSERT error:', insertErr.message);
             return res.status(500).json({ error: 'Erreur lors de l\'envoi du signalement.' });
         }
+
+        await notifyTeacherGradeReport(assignRow.user_id, {
+            studentName: studentFullName,
+            className: assignRow.class_name,
+            assignmentName: assignRow.name || 'Devoir',
+            reportedScore,
+            expectedScore,
+            scoreMax
+        });
 
         return res.status(201).json({ success: true, report: inserted });
     }

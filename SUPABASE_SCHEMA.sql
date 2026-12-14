@@ -241,6 +241,21 @@ create table if not exists public.student_push_subscriptions (
 
 alter table public.student_push_subscriptions enable row level security;
 
+
+-- TABLE ABONNEMENTS PUSH ENSEIGNANTS (PWA)
+create table if not exists public.teacher_push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  user_agent text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+alter table public.teacher_push_subscriptions enable row level security;
+
 -- Index de performance
 create index if not exists idx_students_user_year on public.students(user_id, academic_year);
 create index if not exists idx_assignments_user_year on public.assignments(user_id, academic_year);
