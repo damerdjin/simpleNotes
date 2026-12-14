@@ -1,4 +1,4 @@
-import { supabase } from './supabase-client.js';
+import { supabase, notifyStudentsPush } from './supabase-client.js';
 
 (function () {
     // Helper to access globals
@@ -1187,12 +1187,20 @@ import { supabase } from './supabase-client.js';
             if (index !== -1) {
                 // Modification : on met à jour l'objet existant au lieu de le remplacer totalement
                 const assignment = data.assignments[index];
+                const wasVisible = !!assignment.isVisible;
                 assignment.name = name;
                 assignment.className = className;
                 assignment.subject = subject;
                 assignment.gradeDate = gradeDate || new Date().toISOString().split('T')[0]; // Default to today
                 assignment.type = assignmentType; // Sauvegarde du type
                 assignment.isVisible = isVisible;
+                if (!wasVisible && isVisible) {
+                    notifyStudentsPush({
+                        className,
+                        title: 'Nouvelle note disponible 📝',
+                        body: `Les notes de « ${name} » sont maintenant visibles.`
+                    });
+                }
                 assignment.trimester = trimester;
                 assignment.academicYear = assignment.academicYear || currentYear;
                 assignment.createdBy = assignment.createdBy || (window.currentUser?.email || window.currentUser?.id || 'unknown');
@@ -1252,6 +1260,13 @@ import { supabase } from './supabase-client.js';
                 academicYear: window.getGlobalAcademicYear(),
                 createdBy: window.currentUser?.email || window.currentUser?.id || 'unknown'
             });
+            if (isVisible) {
+                notifyStudentsPush({
+                    className,
+                    title: 'Nouvelle note disponible 📝',
+                    body: `Les notes de « ${name} » sont maintenant visibles.`
+                });
+            }
 
             // Pré-remplissage si demandé (Global Default Grade)
             if (isGlobalAssignment && globalDefaultGrade !== '' && globalDefaultGrade !== undefined) {

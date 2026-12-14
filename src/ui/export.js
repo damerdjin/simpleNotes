@@ -1,4 +1,4 @@
-import { supabase } from './supabase-client.js';
+import { supabase, notifyStudentsPush } from './supabase-client.js';
 
 (function() {
     // Access global data and helpers
@@ -1793,6 +1793,14 @@ import { supabase } from './supabase-client.js';
         window.saveExportPrepConfig();
         window.renderExportPrep();
         window.saveCurrentConfigToSupabase();
+
+        if (cfg.isPublished) {
+            notifyStudentsPush({
+                className,
+                title: 'Moyennes publiées 📊',
+                body: `Vos moyennes trimestrielles${subject ? ` (${subject})` : ''} sont disponibles.`
+            });
+        }
     };
 
     /**

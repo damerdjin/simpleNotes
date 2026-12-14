@@ -12,3 +12,23 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         autoRefreshToken: true
     }
 });
+
+/**
+ * Envoie une notification Web Push aux élèves ciblés (non-bloquant).
+ */
+export async function notifyStudentsPush({ targetStudentId, className, title, body, url = '/student-dashboard.html' }) {
+    try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const token = session?.access_token;
+        if (!token) return;
+
+        fetch('/api/auth/me?action=push-notify', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ targetStudentId, className, title, body, url })
+        }).catch(() => {});
+    } catch (_) {}
+}

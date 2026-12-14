@@ -3,6 +3,7 @@ import { Charts, Icons } from './dashboard/charts.js';
 import { triggerDashboardAnimations } from './dashboard/animations.js';
 import { renderKPICard, renderDonutLegend, getTypeBadgeClass } from './dashboard/components.js';
 import { escapeHtml } from './sanitize.js';
+import { notifyStudentsPush } from './supabase-client.js';
 
 window.DashboardEngine = DashboardEngine;
 window.DashboardCharts = Charts;
@@ -932,6 +933,11 @@ window._approveGradeReport = async function(reportId) {
         Object.assign(report, updated);
         window._updateDashReportsBadge();
         window._renderDashboardReports(false);
+        notifyStudentsPush({
+            targetStudentId: report.student_id,
+            title: 'Note corrigée ✓',
+            body: `Votre demande pour « ${report.assignment_name} » a été validée (${report.expected_score}/${report.score_max}).`
+        });
         if (window.showToast) window.showToast(`Note mise à jour (${report.expected_score}/${report.score_max})`, 'success');
     } catch (err) {
         if (window.showToast) window.showToast('Erreur lors de la validation : ' + (err.message || err), 'error');
@@ -951,6 +957,11 @@ window._rejectGradeReport = async function(reportId) {
         Object.assign(report, updated);
         window._updateDashReportsBadge();
         window._renderDashboardReports(false);
+        notifyStudentsPush({
+            targetStudentId: report.student_id,
+            title: 'Demande de rectification',
+            body: `Votre demande pour « ${report.assignment_name} » a été refusée${reason ? ` : ${reason}` : '.'}`
+        });
         if (window.showToast) window.showToast('Demande refusée.', 'info');
     } catch (err) {
         if (window.showToast) window.showToast('Erreur lors du refus : ' + (err.message || err), 'error');

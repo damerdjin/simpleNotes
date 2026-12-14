@@ -33,6 +33,9 @@ async function handler(req, res) {
         if (resource === 'reports') {
             return await handleGradeReports(req, studentId, res);
         }
+        if (resource === 'push-subscribe') {
+            return await handlePushSubscribe(req, studentId, res);
+        }
 
         if (req.method !== 'GET') {
             return res.status(405).json({ error: 'Method not allowed' });
@@ -244,6 +247,66 @@ async function handleGradeReports(req, studentId, res) {
         }
 
         return res.status(201).json({ success: true, report: inserted });
+    }
+
+    return res.status(405).json({ error: 'Method not allowed' });
+}
+
+async function handlePushSubscribe(req, studentId, res) {
+    if (req.method === 'GET') {
+        return res.status(200).json({ publicKey: process.env.VAPID_PUBLIC_KEY || '' });
+    }
+
+    if (req.method === 'DELETE') {
+        const body = parseJsonBody(req);
+        const endpoint = String(body.endpoint || '').trim();
+        if (!endpoint) return res.status(400).json({ error: 'Endpoint requis.' });
+
+        await supabase
+            .from('student_push_subscriptions')
+            .delete()
+            .eq('endpoint', endpoint)
+            .eq('student_id', studentId);
+
+        return res.status(200).json({ success: true });
+    }
+
+    if (req.method === 'POST') {
+        const body = parseJsonBody(req);
+        const sub = body.subscription || body;
+        const endpoint = String(sub?.endpoint || '').trim();
+        const p256dh = String(sub?.keys?.p256dh || '').trim();
+        const auth = String(sub?.keys?.auth || '').trim();
+
+        if (!endpoint || !p256dh || !auth) {
+            return res.status(400).json({ error: 'Abonnement Push invalide.' });
+        }
+
+        const { data: stRow } = await supabase
+            .from('students')
+            .select('id, school_id, class_name')
+            .eq('id', studentId)
+            .maybeSingle();
+
+        const { error } = await supabase
+            .from('student_push_subscriptions')
+            .upsert({
+                student_id: studentId,
+                school_id: stRow?.school_id || null,
+                class_name: stRow?.class_name || null,
+                endpoint,
+                p256dh,
+                auth,
+                user_agent: String(req.headers['user-agent'] || '').slice(0, 250),
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'endpoint' });
+
+        if (error) {
+            console.error('[Student Push] Upsert error:', error.message);
+            return res.status(500).json({ error: 'Impossible d\'enregistrer l\'abonnement.' });
+        }
+
+        return res.status(200).json({ success: true });
     }
 
     return res.status(405).json({ error: 'Method not allowed' });

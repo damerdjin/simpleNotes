@@ -360,6 +360,22 @@
 
         <!-- VUE 1 : DASHBOARD (Synthèse) -->
         <div id="view-dashboard">
+            <div id="push-banner" class="hidden mb-4 p-3.5 bg-white border border-emerald-200 rounded-2xl flex items-center justify-between gap-3 shadow-sm">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                    </div>
+                    <div class="min-w-0">
+                        <p id="push-banner-title" class="text-xs font-bold text-gray-800 truncate" data-translate="pushBannerTitle">Alertes en direct</p>
+                        <p id="push-banner-desc" class="text-[11px] text-gray-500 leading-snug" data-translate="pushBannerDesc">Recevez une notification dès qu'une note est publiée.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="btn-enable-push" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition active:scale-95" data-translate="pushEnableBtn">Activer</button>
+                    <button id="btn-install-pwa" type="button" class="hidden px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition active:scale-95" data-translate="pwaInstallBtn">Installer l'app</button>
+                    <button id="btn-dismiss-push" type="button" class="p-1.5 text-gray-400 hover:text-gray-600" aria-label="Fermer">✕</button>
+                </div>
+            </div>
             <div id="new-grades-banner" class="hidden mb-4 p-3.5 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl flex items-center gap-3 shadow-sm">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
                 <p id="new-grades-banner-text" class="text-xs sm:text-sm font-bold text-emerald-800"></p>
@@ -753,6 +769,7 @@
             // Init Bottom Sheet Modal Events
             initBottomSheet();
             initYearSelector();
+            initPwaAndPush();
 
             // Disclaimer acceptance logic
             const btnAccept = document.getElementById('btn-accept-disclaimer');
@@ -1158,6 +1175,115 @@
             if (subjLabel) subjLabel.textContent = t('subjectAll') || 'Toutes les matières';
             renderYearSelectorUI();
             fetchGrades(sessionData.token, targetYear);
+        }
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+            return outputArray;
+        }
+
+        async function subscribeStudentPush(swReg) {
+            if (!sessionData?.token) return false;
+            const { res, data } = await fetchJsonWithTimeout('/api/student/grades?resource=push-subscribe', {
+                headers: { 'Authorization': `Bearer ${sessionData.token}` }
+            });
+            if (!res.ok || !data?.publicKey) return false;
+
+            let sub = await swReg.pushManager.getSubscription();
+            if (!sub) {
+                sub = await swReg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(data.publicKey)
+                });
+            }
+
+            const saveRes = await fetchJsonWithTimeout('/api/student/grades?resource=push-subscribe', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${sessionData.token}`
+                },
+                body: JSON.stringify({ subscription: sub.toJSON() })
+            });
+            return saveRes.res.ok;
+        }
+
+        async function initPwaAndPush() {
+            const banner = document.getElementById('push-banner');
+            const enableBtn = document.getElementById('btn-enable-push');
+            const installBtn = document.getElementById('btn-install-pwa');
+            const dismissBtn = document.getElementById('btn-dismiss-push');
+            const descEl = document.getElementById('push-banner-desc');
+            if (!banner) return;
+
+            let deferredInstallPrompt = null;
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                if (installBtn) {
+                    installBtn.classList.remove('hidden');
+                    banner.classList.remove('hidden');
+                }
+            });
+
+            installBtn?.addEventListener('click', async () => {
+                if (!deferredInstallPrompt) return;
+                deferredInstallPrompt.prompt();
+                await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                installBtn.classList.add('hidden');
+            });
+
+            dismissBtn?.addEventListener('click', () => {
+                banner.classList.add('hidden');
+                sessionStorage.setItem('push_banner_dismissed', '1');
+            });
+
+            if (!('serviceWorker' in navigator)) return;
+            let swReg = null;
+            try {
+                swReg = await navigator.serviceWorker.register('/sw.js');
+            } catch (_) {
+                return;
+            }
+
+            const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+            if (isIos && !isStandalone) {
+                if (!sessionStorage.getItem('push_banner_dismissed')) {
+                    if (descEl) descEl.textContent = t('pushIosHint') || "Sur iPhone : Partager → « Sur l'écran d'accueil » pour activer les alertes.";
+                    if (enableBtn) enableBtn.classList.add('hidden');
+                    banner.classList.remove('hidden');
+                }
+                return;
+            }
+
+            if (!('PushManager' in window) || !('Notification' in window)) return;
+
+            if (Notification.permission === 'granted') {
+                subscribeStudentPush(swReg).catch(() => {});
+                return;
+            }
+
+            if (Notification.permission === 'default' && !sessionStorage.getItem('push_banner_dismissed')) {
+                banner.classList.remove('hidden');
+                enableBtn?.addEventListener('click', async () => {
+                    try {
+                        const perm = await Notification.requestPermission();
+                        if (perm === 'granted') {
+                            await subscribeStudentPush(swReg);
+                            banner.classList.add('hidden');
+                        } else {
+                            banner.classList.add('hidden');
+                        }
+                    } catch (_) {}
+                });
+            }
         }
 
         function renderStudentLastLogin() {
