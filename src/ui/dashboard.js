@@ -1004,8 +1004,12 @@ async function syncTeacherPushSubscription(swReg, throwOnError = false) {
         headers: { 'Authorization': `Bearer ${token}` }
     });
     const keyData = await keyRes.json().catch(() => ({}));
-    if (!keyRes.ok || !keyData?.publicKey) {
-        if (throwOnError) throw new Error(keyData?.error || 'Clé VAPID publique manquante sur le serveur.');
+    if (!keyRes.ok) {
+        if (throwOnError) throw new Error(keyData?.error || `Erreur serveur HTTP ${keyRes.status}`);
+        return false;
+    }
+    if (!keyData?.publicKey) {
+        if (throwOnError) throw new Error('Clé VAPID_PUBLIC_KEY vide côté serveur.');
         return false;
     }
 

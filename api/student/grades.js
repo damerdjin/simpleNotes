@@ -2,7 +2,7 @@ import { supabase, allowCors } from '../_lib/supabase.js';
 import { getJwtSecret, parseJsonBody } from '../_lib/utils.js';
 import { getExerciseMaxPoints, hasAnyGradeForExercise, getStudentExerciseTotal } from '../../src/services/grades.service.js';
 import jwt from 'jsonwebtoken';
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 
 async function notifyTeacherGradeReport(teacherId, { studentName, className, assignmentName, reportedScore, expectedScore, scoreMax }) {
     try {

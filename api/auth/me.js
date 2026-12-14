@@ -1,7 +1,7 @@
 import { supabase, allowCors } from '../_lib/supabase.js';
 import { getUserIdFromRequest, parseJsonBody } from '../_lib/utils.js';
 import { asyncHandler } from '../_lib/errorHandler.js';
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 
 async function resolveTeacherId(req) {
   const authHeader = req.headers.authorization;
