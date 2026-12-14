@@ -3670,10 +3670,12 @@
 
                 // Give a tiny bit of time for the browser to paint the rendered content
                 setTimeout(() => {
-                    // Clear old persisted state and force students tab
+                    // Clear old persisted state and open Dashboard by default
                     localStorage.removeItem('app:tabs:activeTab');
-                    if (window.tabs) {
-                        window.tabs.activateTab('students', { skipHistory: true });
+                    if (window.switchTab) {
+                        window.switchTab('dashboard', { skipHistory: true });
+                    } else if (window.tabs) {
+                        window.tabs.activateTab('dashboard', { skipHistory: true });
                     }
                 }, 100);
             } catch (err) {

@@ -915,20 +915,30 @@ window._approveGradeReport = async function(reportId) {
     if (!report) return;
 
     const data = window.data;
+    const currentYear = window.getGlobalAcademicYear ? window.getGlobalAcademicYear() : '';
     const assignment = (data?.assignments || []).find(a => a.id === report.assignment_id);
     if (assignment && window.isTrimesterBlocked && window.isTrimesterBlocked(assignment.trimester, assignment.academicYear)) {
         if (!confirm('Ce trimestre est verrouillé. Voulez-vous tout de même appliquer cette correction ?')) return;
     }
 
+    const existingGradeObj = data?.grades?.[report.student_id]?.[report.assignment_id];
+    const hasDetailedExercises = existingGradeObj && Object.keys(existingGradeObj).some(k => k !== 'global');
+    if (hasDetailedExercises) {
+        if (!confirm(`Ce devoir a des notes détaillées par exercice. Appliquer directement ${report.expected_score}/${report.score_max} remplacera le détail par une note globale. Continuer ?`)) {
+            return;
+        }
+    }
+
     try {
-        if (data) {
+        if (data && (!report.academic_year || !currentYear || report.academic_year === currentYear)) {
             if (!data.grades) data.grades = {};
             if (!data.grades[report.student_id]) data.grades[report.student_id] = {};
-            if (window.historyService && data.grades[report.student_id][report.assignment_id]) {
-                window.historyService.pushState(report.student_id, report.assignment_id, data.grades[report.student_id][report.assignment_id]);
+            if (window.historyService && existingGradeObj) {
+                window.historyService.pushState(report.student_id, report.assignment_id, existingGradeObj);
             }
             data.grades[report.student_id][report.assignment_id] = { global: Number(report.expected_score) };
             if (window.saveData) window.saveData();
+            if (window.invalidateDashboardCache) window.invalidateDashboardCache();
         }
 
         const updated = await DashboardEngine.resolveGradeReport(reportId, 'approved');
