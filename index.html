@@ -2304,6 +2304,11 @@
 
         <!-- Bottom Navigation Mobile -->
         <nav id="mobile-bottom-nav" class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-[9999] flex md:hidden items-stretch justify-around safe-area-bottom shadow-[0_-8px_24px_rgba(0,0,0,0.12)]">
+            <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-item">
+                <div class="nav-icon-wrapper">
+                    <span class="text-xl">📈</span>
+                </div>
+            </button>
             <button onclick="switchTab('students')" data-tab="students" class="mobile-nav-item">
                 <div class="nav-icon-wrapper">
                     <span class="text-xl">👥</span>
@@ -3040,6 +3045,7 @@
                             color: #64748b;
                             background: transparent;
                             white-space: nowrap;
+                            flex-shrink: 0;
                             cursor: pointer;
                         }
                         #dashboard-nav .dash-nav-btn:hover {
