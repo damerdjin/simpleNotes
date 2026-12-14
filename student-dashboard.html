@@ -429,10 +429,10 @@
                     </button>
                     <div class="custom-dropdown-menu !max-h-48" id="type-dropdown-menu">
                         <div class="custom-dropdown-item selected" data-type="all"><span class="flex-1 truncate text-xs" data-translate="typeAll">Tous les types</span></div>
-                        <div class="custom-dropdown-item" data-type="devoir"><span class="flex-1 truncate text-xs">Devoir</span></div>
-                        <div class="custom-dropdown-item" data-type="comp"><span class="flex-1 truncate text-xs">Composition</span></div>
-                        <div class="custom-dropdown-item" data-type="cc"><span class="flex-1 truncate text-xs">Contrôle Continu (CC)</span></div>
-                        <div class="custom-dropdown-item" data-type="tp"><span class="flex-1 truncate text-xs">Travaux Pratiques (TP)</span></div>
+                        <div class="custom-dropdown-item" data-type="devoir"><span class="flex-1 truncate text-xs" data-translate="typeDevoir">Devoir</span></div>
+                        <div class="custom-dropdown-item" data-type="comp"><span class="flex-1 truncate text-xs" data-translate="typeComp">Composition</span></div>
+                        <div class="custom-dropdown-item" data-type="cc"><span class="flex-1 truncate text-xs" data-translate="typeCC">Contrôle Continu (CC)</span></div>
+                        <div class="custom-dropdown-item" data-type="tp"><span class="flex-1 truncate text-xs" data-translate="typeTP">Travaux Pratiques (TP)</span></div>
                     </div>
                 </div>
             </div>
@@ -1579,7 +1579,14 @@
                         }
                     }
 
-                    const type = assignment.type || assignment.assignment_type || '';
+                    const rawType = (assignment.type || assignment.assignment_type || '').toLowerCase();
+                    const typeMap = {
+                        devoir: t('typeDevoir') || 'Devoir',
+                        comp: t('typeComp') || 'Composition',
+                        cc: t('typeCC') || 'CC',
+                        tp: t('typeTP') || 'TP'
+                    };
+                    const type = typeMap[rawType] || (assignment.type || assignment.assignment_type || '');
                     const date = new Date(assignment.date || grade.updated_at).toLocaleDateString();
                     const assignId = assignment.id || grade.assignment_id;
                     const report = allGradeReports.find(r => r.assignment_id === assignId);
@@ -1719,25 +1726,25 @@
 
                                          <div class="grid grid-cols-5 gap-1.5 mb-3">
                                              <div class="bg-gray-50 rounded-xl py-2 px-1 text-center">
-                                                 <span class="text-[10px] text-gray-500 block font-medium">CC</span>
+                                                 <span class="text-[10px] text-gray-500 block font-medium">${escapeHtml(t('ccShort') || 'CC')}</span>
                                                  <span class="text-sm font-bold text-gray-800">${escapeHtml(cc)}</span>
                                              </div>
                                              <div class="bg-gray-50 rounded-xl py-2 px-1 text-center">
-                                                 <span class="text-[10px] text-gray-500 block font-medium">Devoir</span>
+                                                 <span class="text-[10px] text-gray-500 block font-medium">${escapeHtml(t('devoirShort') || 'Devoir')}</span>
                                                  <span class="text-sm font-bold text-gray-800">${escapeHtml(devoir)}</span>
                                              </div>
                                              ${tp !== null ? `
                                              <div class="bg-gray-50 rounded-xl py-2 px-1 text-center">
-                                                 <span class="text-[10px] text-gray-500 block font-medium">TP</span>
+                                                 <span class="text-[10px] text-gray-500 block font-medium">${escapeHtml(t('tpShort') || 'TP')}</span>
                                                  <span class="text-sm font-bold text-gray-800">${escapeHtml(tp)}</span>
                                              </div>
                                              ` : '<div class="col-span-1"></div>'}
                                              <div class="bg-gray-50 rounded-xl py-2 px-1 text-center">
-                                                 <span class="text-[10px] text-gray-500 block font-medium">Comp</span>
+                                                 <span class="text-[10px] text-gray-500 block font-medium">${escapeHtml(t('compositionShort') || 'Comp')}</span>
                                                  <span class="text-sm font-bold text-gray-800">${escapeHtml(comp)}</span>
                                              </div>
                                              <div class="bg-gradient-to-br from-emerald-50 to-green-50 rounded-xl py-2 px-1 text-center ring-1 ring-emerald-200">
-                                                 <span class="text-[10px] text-emerald-600 block font-bold">Moy</span>
+                                                 <span class="text-[10px] text-emerald-600 block font-bold">${escapeHtml(t('avgShort') || 'Moy')}</span>
                                                  <span class="text-base font-extrabold text-emerald-700">${escapeHtml(moyenne)}</span>
                                              </div>
                                          </div>
@@ -1860,7 +1867,13 @@
                 }
             } else {
                 // Mode SYNTHESE : Moyennes par type pour toutes les matières
-                displayLabels = ['TP', 'CC', 'Devoir', 'Compo', 'Moyenne'];
+                displayLabels = [
+                    t('tpShort') || 'TP',
+                    t('ccShort') || 'CC',
+                    t('devoirShort') || 'Devoir',
+                    t('compositionShort') || 'Compo',
+                    t('avgShort') || 'Moyenne'
+                ];
                 chartSubjectLabel.textContent = t('subjectAll');
 
                 filteredFinals.forEach((final, idx) => {
