@@ -230,6 +230,17 @@
                 <option value="ar">العربية</option>
             </select>
 
+            <button id="btn-push-header" type="button"
+                class="hidden relative p-2 bg-emerald-700 rounded-full hover:bg-emerald-800 transition"
+                title="Notifications">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9">
+                    </path>
+                </svg>
+                <span id="btn-push-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-emerald-700"></span>
+            </button>
+
             <button id="btn-change-password" class="p-2 bg-emerald-700 rounded-full hover:bg-emerald-800 transition"
                 data-translate-title="changePassword" title="Changer de mot de passe">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1253,8 +1264,24 @@
 
             const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
             const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            const headerPushBtn = document.getElementById('btn-push-header');
+            const headerPushDot = document.getElementById('btn-push-dot');
+
+            const syncHeaderPushUi = (isSubscribed) => {
+                if (!headerPushBtn) return;
+                headerPushBtn.classList.remove('hidden');
+                if (headerPushDot) headerPushDot.classList.toggle('hidden', !!isSubscribed);
+                headerPushBtn.title = isSubscribed ? 'Notifications activées' : 'Activer les notifications';
+            };
 
             if (isIos && !isStandalone) {
+                syncHeaderPushUi(false);
+                headerPushBtn?.addEventListener('click', () => {
+                    sessionStorage.removeItem('push_banner_dismissed');
+                    if (descEl) descEl.textContent = t('pushIosHint') || "Sur iPhone : Partager → « Sur l'écran d'accueil » pour activer les alertes.";
+                    if (enableBtn) enableBtn.classList.add('hidden');
+                    banner.classList.remove('hidden');
+                });
                 if (!sessionStorage.getItem('push_banner_dismissed')) {
                     if (descEl) descEl.textContent = t('pushIosHint') || "Sur iPhone : Partager → « Sur l'écran d'accueil » pour activer les alertes.";
                     if (enableBtn) enableBtn.classList.add('hidden');
@@ -1265,25 +1292,66 @@
 
             if (!('PushManager' in window) || !('Notification' in window)) return;
 
+            const requestAndSubscribe = async () => {
+                if (Notification.permission === 'denied') {
+                    alert("Les notifications sont bloquées dans votre navigateur. Réactivez-les dans les paramètres du site (icône cadenas / réglages).");
+                    return;
+                }
+                const perm = await Notification.requestPermission();
+                if (perm === 'granted') {
+                    localStorage.removeItem('push_unsubscribed');
+                    const ok = await subscribeStudentPush(swReg);
+                    syncHeaderPushUi(ok);
+                    banner.classList.add('hidden');
+                }
+            };
+
+            const unsubscribePush = async (existingSub) => {
+                try {
+                    const endpoint = existingSub.endpoint;
+                    await existingSub.unsubscribe();
+                    localStorage.setItem('push_unsubscribed', '1');
+                    if (sessionData?.token && endpoint) {
+                        await fetchJsonWithTimeout('/api/student/grades?resource=push-subscribe', {
+                            method: 'DELETE',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${sessionData.token}`
+                            },
+                            body: JSON.stringify({ endpoint })
+                        });
+                    }
+                    syncHeaderPushUi(false);
+                } catch (_) {}
+            };
+
             if (Notification.permission === 'granted') {
-                subscribeStudentPush(swReg).catch(() => {});
-                return;
+                const existingSub = await swReg.pushManager.getSubscription();
+                const isManuallyOff = localStorage.getItem('push_unsubscribed') === '1';
+                syncHeaderPushUi(!!existingSub && !isManuallyOff);
+                if (!isManuallyOff) {
+                    subscribeStudentPush(swReg).then((ok) => syncHeaderPushUi(ok)).catch(() => {});
+                }
+            } else {
+                syncHeaderPushUi(false);
+                if (Notification.permission === 'default' && !sessionStorage.getItem('push_banner_dismissed')) {
+                    banner.classList.remove('hidden');
+                }
             }
 
-            if (Notification.permission === 'default' && !sessionStorage.getItem('push_banner_dismissed')) {
-                banner.classList.remove('hidden');
-                enableBtn?.addEventListener('click', async () => {
-                    try {
-                        const perm = await Notification.requestPermission();
-                        if (perm === 'granted') {
-                            await subscribeStudentPush(swReg);
-                            banner.classList.add('hidden');
-                        } else {
-                            banner.classList.add('hidden');
+            enableBtn?.addEventListener('click', requestAndSubscribe);
+            headerPushBtn?.addEventListener('click', async () => {
+                if (Notification.permission === 'granted') {
+                    const existingSub = await swReg.pushManager.getSubscription();
+                    if (existingSub) {
+                        if (confirm('Les notifications sont activées. Voulez-vous les désactiver sur cet appareil ?')) {
+                            await unsubscribePush(existingSub);
                         }
-                    } catch (_) {}
-                });
-            }
+                        return;
+                    }
+                }
+                await requestAndSubscribe();
+            });
         }
 
         function renderStudentLastLogin() {
