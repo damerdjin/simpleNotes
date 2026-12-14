@@ -63,39 +63,54 @@ async function build() {
     await fs.copy(srcRemarksMessages, path.join(distDir, 'remarks.messages.js'));
   }
 
+  // Copy manifest.json if present
+  const srcManifest = path.join(root, 'manifest.json');
+  if (await fs.pathExists(srcManifest)) {
+    await fs.copy(srcManifest, path.join(distDir, 'manifest.json'));
+  }
+
+  // Copy sw.js if present
+  const srcSw = path.join(root, 'sw.js');
+  if (await fs.pathExists(srcSw)) {
+    await fs.copy(srcSw, path.join(distDir, 'sw.js'));
+  }
+
+  // Copy icon.svg if present
+  const srcIconSvg = path.join(root, 'icon.svg');
+  if (await fs.pathExists(srcIconSvg)) {
+    await fs.copy(srcIconSvg, path.join(distDir, 'icon.svg'));
+  }
+
   // Copy src directory (recursively) to ensure modules are available
   const srcDir = path.join(root, 'src');
   if (await fs.pathExists(srcDir)) {
     await fs.copy(srcDir, path.join(distDir, 'src'));
   }
 
-  // Copy login.html
-  const srcLogin = path.join(root, 'login.html');
-  if (await fs.pathExists(srcLogin)) {
-    const html = await fs.readFile(srcLogin, 'utf8');
-    const minified = await minify(html, {
-        collapseWhitespace: true,
-        removeComments: true,
-        minifyCSS: true,
-        minifyJS: true
-    });
-    await fs.writeFile(path.join(distDir, 'login.html'), minified, 'utf8');
-  }
+      // Copy and minify secondary HTML pages
+      const extraPages = [
+        'login.html',
+        'register.html',
+        'student-dashboard.html',
+        'reset-password.html',
+        'admin.html'
+      ];
 
-  // Copy register.html
-  const srcRegister = path.join(root, 'register.html');
-  if (await fs.pathExists(srcRegister)) {
-     const html = await fs.readFile(srcRegister, 'utf8');
-     const minified = await minify(html, {
-         collapseWhitespace: true,
-         removeComments: true,
-         minifyCSS: true,
-         minifyJS: true
-     });
-    await fs.writeFile(path.join(distDir, 'register.html'), minified, 'utf8');
+      for(const page of extraPages) {
+        const srcPage = path.join(root, page);
+        if (await fs.pathExists(srcPage)) {
+          const html = await fs.readFile(srcPage, 'utf8');
+          const minified = await minify(html, {
+            collapseWhitespace: true,
+            removeComments: true,
+            minifyCSS: true,
+            minifyJS: true
+        });
+    await fs.writeFile(path.join(distDir, page), minified, 'utf8');
   }
+}
 
-  console.log('Build complete. Output in ./dist');
+console.log('Build complete. Output in ./dist');
 }
 
 build().catch(err => {

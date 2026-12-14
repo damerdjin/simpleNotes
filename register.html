@@ -41,7 +41,7 @@
     </style>
 </head>
 <body class="bg-gray-100 min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative">
-    <!-- Splash Screen (for seamless transition) -->
+    <!-- Splash Screen -->
     <div id="splash-screen">
         <div class="text-4xl mb-4">📝</div>
         <div class="text-xl font-bold text-blue-600 mb-8" data-translate="appTitle">Gestion des Corrections</div>
@@ -55,273 +55,844 @@
         </div>
     </div>
 
-    <div class="bg-white p-8 rounded shadow-md w-full max-w-lg">
-        <h2 class="text-2xl font-bold mb-6 text-center text-blue-600" data-translate="registerTitle">Inscription</h2>
-        
-        <div id="error-message" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4"></div>
+    <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-lg border border-gray-100">
+        <div class="text-center mb-6">
+            <div class="text-3xl mb-2">🎓</div>
+            <h2 class="text-2xl font-bold text-gray-800">Espace Enseignant</h2>
+            <p class="text-sm text-gray-500">Accès sécurisé pour professeurs et établissements</p>
+        </div>
 
-        <form id="register-form">
-            <div class="mb-4">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="email" data-translate="emailLabel">
-                    Email
-                </label>
-                <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" 
-                    id="email" type="email" placeholder="email@exemple.com" data-translate-placeholder="emailPlaceholder" autocomplete="email" required>
-            </div>
-            
-            <div class="mb-4">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="password" data-translate="passwordLabel">
-                    Mot de passe
-                </label>
-                <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" 
-                    id="password" type="password" minlength="6" autocomplete="new-password" required>
-            </div>
+        <!-- Onglets : J'ai un code / Demander un accès -->
+        <div class="flex border-b border-gray-200 mb-6">
+            <button id="tab-code-btn" type="button" class="w-1/2 py-2.5 text-center font-bold text-sm text-blue-600 border-b-2 border-blue-600 transition-colors">
+                🔑 J'ai un code d'accès
+            </button>
+            <button id="tab-request-btn" type="button" class="w-1/2 py-2.5 text-center font-semibold text-sm text-gray-500 hover:text-blue-500 border-b-2 border-transparent transition-colors">
+                📩 Demander un accès
+            </button>
+        </div>
 
-            <div class="mb-4">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="wilaya-select" data-translate="wilayaLabel">
-                    Wilaya
-                </label>
-                <select class="shadow border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                    id="wilaya-select" required disabled>
-                    <option value="">Chargement des wilayas...</option>
-                </select>
-            </div>
+        <!-- Messages d'erreur et de succès -->
+        <div id="error-message" class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-5 text-sm"></div>
+        <div id="success-message" class="hidden bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg mb-5 text-sm"></div>
 
-            <div class="mb-4">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="commune-select" data-translate="communeLabel">
-                    Commune
+        <!-- ============================================================== -->
+        <!-- FORMULAIRE 1 : INSCRIPTION AVEC CODE D'ACCÈS                   -->
+        <!-- ============================================================== -->
+        <form id="register-form" class="space-y-4">
+            <!-- 1. Code d'accès établissement -->
+            <div class="bg-blue-50/60 p-4 rounded-lg border border-blue-100">
+                <label class="block text-gray-700 text-sm font-bold mb-1.5" for="access-code">
+                    Code d'accès établissement <span class="text-red-500">*</span>
                 </label>
-                <select class="shadow border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                    id="commune-select" required disabled>
-                    <option value="">Sélectionner une commune...</option>
-                </select>
-            </div>
-
-            <div class="mb-6 border-t pt-4">
-                <div class="flex justify-between items-center mb-4">
-                    <label class="block text-gray-700 text-sm font-bold" for="school-select" data-translate="schoolLabel">
-                        Lycée
-                    </label>
-                    <button type="button" id="toggle-school-mode" class="text-sm text-blue-500 hover:text-blue-800" data-translate="schoolNotFoundLink">
-                        Je ne trouve pas mon lycée
+                <div class="flex gap-2">
+                    <input class="shadow-sm appearance-none border rounded-lg w-full py-2 px-3 text-gray-800 font-mono uppercase tracking-wider text-sm leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                        id="access-code" type="text" placeholder="Ex: LAK-2025-PROF" required autocomplete="off">
+                    <button type="button" id="verify-code-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-lg text-sm shrink-0 transition-colors">
+                        Vérifier
                     </button>
                 </div>
+                <p class="text-xs text-gray-500 mt-1.5">Ce code est fourni par l'administrateur ou par un collègue de votre établissement.</p>
 
-                <div id="existing-school-container">
-                    <select class="shadow border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" 
-                        id="school-select">
-                        <option value="" data-translate="selectSchoolPlaceholder">Sélectionner un lycée...</option>
-                    </select>
+                <!-- Résultat de vérification -->
+                <div id="verified-school-box" class="hidden mt-3 p-3 bg-white rounded-md border border-green-300 flex items-center justify-between text-sm">
+                    <div class="flex items-center gap-2 text-green-800 font-semibold">
+                        <svg class="w-5 h-5 text-green-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                        </svg>
+                        <span id="verified-school-name"></span>
+                    </div>
+                    <button type="button" id="change-code-btn" class="text-xs text-blue-600 hover:underline">Modifier</button>
+                </div>
+            </div>
+
+            <!-- Champs profil (verrouillés tant que le code n'est pas validé) -->
+            <div id="account-fields" class="space-y-4 opacity-50 pointer-events-none transition-opacity">
+                <div>
+                    <label class="block text-gray-700 text-sm font-bold mb-1" for="full-name">
+                        Nom et Prénom <span class="text-red-500">*</span>
+                    </label>
+                    <input class="shadow-sm appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 text-sm leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                        id="full-name" type="text" placeholder="Ex: Mohamed Benali" autocomplete="name" required>
                 </div>
 
-                <div id="new-school-container" class="hidden">
-                    <div class="mb-3">
-                        <label class="block text-gray-700 text-xs font-bold mb-1" data-translate="schoolNameLabel">Nom du lycée</label>
-                        <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                            id="new-school-name" type="text" placeholder="Ex: Lycée Emir Abdelkader" data-translate-placeholder="schoolNamePlaceholder">
+                <div>
+                    <label class="block text-gray-700 text-sm font-bold mb-1" for="email">
+                        Email professionnel ou personnel <span class="text-red-500">*</span>
+                    </label>
+                    <input class="shadow-sm appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 text-sm leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                        id="email" type="email" placeholder="professeur@exemple.com" autocomplete="email" required>
+                </div>
+                
+                <div>
+                    <label class="block text-gray-700 text-sm font-bold mb-1" for="password">
+                        Mot de passe <span class="text-red-500">*</span>
+                    </label>
+                    <input class="shadow-sm appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 text-sm leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                        id="password" type="password" minlength="6" placeholder="Au moins 6 caractères" autocomplete="new-password" required>
+                </div>
+
+                <!-- Classes Selection -->
+                <div id="classes-selection-container" class="border-t pt-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-1">
+                        Vos Classes d'enseignement
+                    </label>
+                    <p class="text-xs text-gray-500 mb-2">Sélectionnez vos classes ou ajoutez-en de nouvelles :</p>
+                    
+                    <div id="shared-classes-list" class="grid grid-cols-2 gap-2 mb-3 max-h-36 overflow-y-auto">
+                        <div class="col-span-2 text-xs text-gray-400 italic">Vérifiez d'abord votre code d'accès...</div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input type="text" id="new-class-name" 
+                            class="shadow-sm appearance-none border rounded-lg flex-1 py-1.5 px-3 text-gray-700 text-xs leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                            placeholder="Nouvelle classe (ex: 2M1)">
+                        <button type="button" id="add-class-btn" class="bg-blue-100 text-blue-700 px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-200 transition-colors">
+                            + Ajouter
+                        </button>
+                    </div>
+                    <div id="selected-classes-tags" class="flex flex-wrap gap-1.5 mt-2.5"></div>
+                </div>
+
+                <div class="pt-2">
+                    <button class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 w-full transition-colors text-sm" 
+                        type="submit" id="submit-btn">
+                        Créer mon compte enseignant
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-4 text-center">
+                <a class="inline-block align-baseline font-semibold text-xs text-blue-600 hover:text-blue-800" href="/login.html">
+                    Déjà un compte ? Se connecter
+                </a>
+            </div>
+        </form>
+
+        <!-- ============================================================== -->
+        <!-- FORMULAIRE 2 : DEMANDE D'ACCÈS POUR UN NOUVEL ÉTABLISSEMENT     -->
+        <!-- ============================================================== -->
+        <form id="request-form" class="hidden space-y-4">
+            <div class="bg-amber-50 p-3 rounded-lg border border-amber-200 text-xs text-amber-800 leading-relaxed">
+                ℹ️ Votre établissement n'utilise pas encore l'application ? Déposez une demande d'accès. Notre équipe vérifiera vos coordonnées et vous contactera pour vous transmettre votre code d'accès.
+            </div>
+
+            <!-- ÉTAPE 1 : LOCALISATION -->
+            <div class="bg-gray-50 p-3.5 rounded-lg border border-gray-200 space-y-3">
+                <div class="text-xs font-bold text-gray-700 uppercase tracking-wider">1. Localisation de l'établissement</div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-gray-700 text-xs font-bold mb-1" for="req-wilaya-select">
+                            Wilaya <span class="text-red-500">*</span>
+                        </label>
+                        <select class="shadow-sm border rounded-lg w-full py-2 px-2 text-gray-700 text-xs leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            id="req-wilaya-select" required>
+                            <option value="">Chargement...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-gray-700 text-xs font-bold" for="req-commune-select">
+                                Commune <span class="text-red-500">*</span>
+                            </label>
+                            <button type="button" id="toggle-commune-input-btn" class="text-[10px] text-blue-600 hover:underline">Saisie libre</button>
+                        </div>
+                        <div id="req-commune-select-wrap">
+                            <select class="shadow-sm border rounded-lg w-full py-2 px-2 text-gray-700 text-xs leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                id="req-commune-select" required disabled>
+                                <option value="">Choisir wilaya d'abord...</option>
+                            </select>
+                        </div>
+                        <div id="req-commune-input-wrap" class="hidden">
+                            <input type="text" class="shadow-sm border rounded-lg w-full py-2 px-2 text-gray-700 text-xs leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                id="req-commune-input" placeholder="Ex: Es Senia">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ÉTABLISSEMENT DANS LA COMMUNE -->
+                <div>
+                    <label class="block text-gray-700 text-xs font-bold mb-1" for="req-school-select">
+                        Établissement (Lycée / Collège) <span class="text-red-500">*</span>
+                    </label>
+                    <select class="shadow-sm border rounded-lg w-full py-2 px-2 text-gray-700 text-xs leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        id="req-school-select" required disabled>
+                        <option value="">Sélectionnez d'abord la commune...</option>
+                    </select>
+
+                    <!-- Encart si l'établissement existe déjà -->
+                    <div id="req-school-existing-notice" class="hidden mt-2 p-2.5 bg-blue-50 border border-blue-200 text-blue-900 rounded-md text-xs leading-relaxed">
+                        <span class="font-bold">💡 Établissement déjà actif sur simpleNotes !</span><br>
+                        Si vous connaissez le collègue qui a configuré le lycée, vous pouvez lui demander directement le code. Sinon, finalisez votre demande ci-dessous et l'administrateur vous appellera pour vous le transmettre.
+                    </div>
+
+                    <!-- Champ texte si nouveau lycée non listé -->
+                    <div id="req-new-school-wrap" class="hidden mt-2">
+                        <label class="block text-gray-700 text-[11px] font-bold mb-1" for="req-new-school-name">
+                            Nom du nouvel établissement <span class="text-red-500">*</span>
+                        </label>
+                        <input class="shadow-sm appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 text-xs leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                            id="req-new-school-name" type="text" placeholder="Ex: Lycée Colonel Lotfi">
                     </div>
                 </div>
             </div>
 
-            <div class="flex items-center justify-between">
-                <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full" 
-                    type="submit" id="submit-btn" data-translate="registerButton">
-                    S'inscrire
+            <!-- ÉTAPE 2 : INFORMATIONS ENSEIGNANT -->
+            <div class="space-y-3 pt-1">
+                <div>
+                    <label class="block text-gray-700 text-sm font-bold mb-1" for="req-full-name">
+                        Nom et Prénom <span class="text-red-500">*</span>
+                    </label>
+                    <input class="shadow-sm appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 text-sm leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                        id="req-full-name" type="text" placeholder="Ex: Mohamed Benali" required>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-1" for="req-email">
+                            Adresse e-mail <span class="text-red-500">*</span>
+                        </label>
+                        <input class="shadow-sm appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 text-sm leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                            id="req-email" type="email" placeholder="votre.email@exemple.com" required>
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-1" for="req-phone">
+                            Téléphone portable <span class="text-red-500">*</span>
+                        </label>
+                        <input class="shadow-sm appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 text-sm leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                            id="req-phone" type="tel" placeholder="Ex: 06 61 23 45 67" required autocomplete="tel">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-gray-700 text-sm font-bold mb-1" for="req-subject-select">
+                        Matière enseignée <span class="text-red-500">*</span>
+                    </label>
+                    <select class="shadow-sm border rounded-lg w-full py-2 px-3 text-gray-700 text-sm leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        id="req-subject-select" required>
+                        <option value="">-- Sélectionner votre matière --</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-gray-700 text-xs font-bold mb-1" for="req-message">
+                        Message / Remarques (Optionnel)
+                    </label>
+                    <textarea class="shadow-sm appearance-none border rounded-lg w-full py-2 px-3 text-gray-700 text-xs leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        id="req-message" rows="2" placeholder="Précisez votre établissement ou toute information utile..."></textarea>
+                </div>
+            </div>
+
+            <div class="pt-2">
+                <button class="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 w-full transition-colors text-sm" 
+                    type="submit" id="req-submit-btn">
+                    Envoyer ma demande d'accès
                 </button>
             </div>
+
             <div class="mt-4 text-center">
-                <a class="inline-block align-baseline font-bold text-sm text-blue-500 hover:text-blue-800" href="/login.html" data-translate="haveAccountLink">
-                    Déjà un compte ? Se connecter
+                <a class="inline-block align-baseline font-semibold text-xs text-blue-600 hover:text-blue-800" href="/login.html">
+                    Retour à la connexion
                 </a>
             </div>
         </form>
     </div>
 
     <script type="module">
-        import { register, getSchools, checkAuth } from './src/ui/auth.js';
-        import { initLanguage, changeLanguage, t } from './src/ui/i18n.js';
+        import { register, verifySchoolAccessCode, getSchoolClassesByCode, submitAccessRequest } from './src/ui/auth.js';
+        import { initLanguage, t } from './src/ui/i18n.js';
+        import { supabase } from './src/ui/supabase-client.js';
 
-        // Initialize language
         initLanguage();
 
-        // Redirect if already logged in
-        // checkAuth().then(user => {
-        //     if (user) {
-        //         window.location.href = '/index.html';
-        //     }
-        // });
+        // Liste de référence des 58 Wilayas d'Algérie (Garantit 100% de disponibilité)
+        const ALGERIAN_WILAYAS = [
+            { id: "01", code: "01", name_fr: "Adrar" },
+            { id: "02", code: "02", name_fr: "Chlef" },
+            { id: "03", code: "03", name_fr: "Laghouat" },
+            { id: "04", code: "04", name_fr: "Oum El Bouaghi" },
+            { id: "05", code: "05", name_fr: "Batna" },
+            { id: "06", code: "06", name_fr: "Béjaïa" },
+            { id: "07", code: "07", name_fr: "Biskra" },
+            { id: "08", code: "08", name_fr: "Béchar" },
+            { id: "09", code: "09", name_fr: "Blida" },
+            { id: "10", code: "10", name_fr: "Bouira" },
+            { id: "11", code: "11", name_fr: "Tamanrasset" },
+            { id: "12", code: "12", name_fr: "Tébessa" },
+            { id: "13", code: "13", name_fr: "Tlemcen" },
+            { id: "14", code: "14", name_fr: "Tiaret" },
+            { id: "15", code: "15", name_fr: "Tizi Ouzou" },
+            { id: "16", code: "16", name_fr: "Alger" },
+            { id: "17", code: "17", name_fr: "Djelfa" },
+            { id: "18", code: "18", name_fr: "Jijel" },
+            { id: "19", code: "19", name_fr: "Sétif" },
+            { id: "20", code: "20", name_fr: "Saïda" },
+            { id: "21", code: "21", name_fr: "Skikda" },
+            { id: "22", code: "22", name_fr: "Sidi Bel Abbès" },
+            { id: "23", code: "23", name_fr: "Annaba" },
+            { id: "24", code: "24", name_fr: "Guelma" },
+            { id: "25", code: "25", name_fr: "Constantine" },
+            { id: "26", code: "26", name_fr: "Médéa" },
+            { id: "27", code: "27", name_fr: "Mostaganem" },
+            { id: "28", code: "28", name_fr: "M'Sila" },
+            { id: "29", code: "29", name_fr: "Mascara" },
+            { id: "30", code: "30", name_fr: "Ouargla" },
+            { id: "31", code: "31", name_fr: "Oran" },
+            { id: "32", code: "32", name_fr: "El Bayadh" },
+            { id: "33", code: "33", name_fr: "Illizi" },
+            { id: "34", code: "34", name_fr: "Bordj Bou Arreridj" },
+            { id: "35", code: "35", name_fr: "Boumerdès" },
+            { id: "36", code: "36", name_fr: "El Tarf" },
+            { id: "37", code: "37", name_fr: "Tindouf" },
+            { id: "38", code: "38", name_fr: "Tissemsilt" },
+            { id: "39", code: "39", name_fr: "El Oued" },
+            { id: "40", code: "40", name_fr: "Khenchela" },
+            { id: "41", code: "41", name_fr: "Souk Ahras" },
+            { id: "42", code: "42", name_fr: "Tipaza" },
+            { id: "43", code: "43", name_fr: "Mila" },
+            { id: "44", code: "44", name_fr: "Aïn Defla" },
+            { id: "45", code: "45", name_fr: "Naâma" },
+            { id: "46", code: "46", name_fr: "Aïn Témouchent" },
+            { id: "47", code: "47", name_fr: "Ghardaïa" },
+            { id: "48", code: "48", name_fr: "Relizane" },
+            { id: "49", code: "49", name_fr: "Timimoun" },
+            { id: "50", code: "50", name_fr: "Bordj Badji Mokhtar" },
+            { id: "51", code: "51", name_fr: "Ouled Djellal" },
+            { id: "52", code: "52", name_fr: "Béni Abbès" },
+            { id: "53", code: "53", name_fr: "In Salah" },
+            { id: "54", code: "54", name_fr: "In Guezzam" },
+            { id: "55", code: "55", name_fr: "Touggourt" },
+            { id: "56", code: "56", name_fr: "Djanet" },
+            { id: "57", code: "57", name_fr: "El M'Ghair" },
+            { id: "58", code: "58", name_fr: "El Meniaa" }
+        ];
 
-        const form = document.getElementById('register-form');
+        // Éléments DOM Onglets
+        const tabCodeBtn = document.getElementById('tab-code-btn');
+        const tabRequestBtn = document.getElementById('tab-request-btn');
+        const registerForm = document.getElementById('register-form');
+        const requestForm = document.getElementById('request-form');
+
+        // Éléments DOM Inscription
         const errorDiv = document.getElementById('error-message');
+        const successDiv = document.getElementById('success-message');
+        const accessCodeInput = document.getElementById('access-code');
+        const verifyCodeBtn = document.getElementById('verify-code-btn');
+        const verifiedSchoolBox = document.getElementById('verified-school-box');
+        const verifiedSchoolName = document.getElementById('verified-school-name');
+        const changeCodeBtn = document.getElementById('change-code-btn');
+        const accountFields = document.getElementById('account-fields');
+        const sharedClassesList = document.getElementById('shared-classes-list');
+        const newClassNameInput = document.getElementById('new-class-name');
+        const addClassBtn = document.getElementById('add-class-btn');
+        const selectedClassesTags = document.getElementById('selected-classes-tags');
         const submitBtn = document.getElementById('submit-btn');
-        const schoolSelect = document.getElementById('school-select');
-        const toggleSchoolBtn = document.getElementById('toggle-school-mode');
-        const existingSchoolContainer = document.getElementById('existing-school-container');
-        const newSchoolContainer = document.getElementById('new-school-container');
-        const wilayaSelect = document.getElementById('wilaya-select');
-        const communeSelect = document.getElementById('commune-select');
 
-        let isNewSchoolMode = false;
-        let wilayas = [];
+        // Éléments DOM Demande Ticket
+        const reqPhoneInput = document.getElementById('req-phone');
+        const reqWilayaSelect = document.getElementById('req-wilaya-select');
+        const reqCommuneSelect = document.getElementById('req-commune-select');
+        const reqCommuneSelectWrap = document.getElementById('req-commune-select-wrap');
+        const reqCommuneInputWrap = document.getElementById('req-commune-input-wrap');
+        const reqCommuneInput = document.getElementById('req-commune-input');
+        const toggleCommuneBtn = document.getElementById('toggle-commune-input-btn');
+        const reqSchoolSelect = document.getElementById('req-school-select');
+        const reqSchoolExistingNotice = document.getElementById('req-school-existing-notice');
+        const reqNewSchoolWrap = document.getElementById('req-new-school-wrap');
+        const reqNewSchoolName = document.getElementById('req-new-school-name');
+        const reqSubjectSelect = document.getElementById('req-subject-select');
+        const reqSubmitBtn = document.getElementById('req-submit-btn');
 
+        // États
+        let validatedSchool = null; // { schoolId, schoolName, code }
+        let selectedClasses = new Set();
+        let isFreeCommuneMode = false;
 
+        // Toggle saisie libre commune
+        toggleCommuneBtn.addEventListener('click', () => {
+            isFreeCommuneMode = !isFreeCommuneMode;
+            if (isFreeCommuneMode) {
+                reqCommuneSelectWrap.classList.add('hidden');
+                reqCommuneInputWrap.classList.remove('hidden');
+                toggleCommuneBtn.textContent = 'Choisir dans la liste';
+                // En mode saisie libre de commune, on bascule aussi l'école en saisie manuelle
+                reqSchoolSelect.classList.add('hidden');
+                reqSchoolExistingNotice.classList.add('hidden');
+                reqNewSchoolWrap.classList.remove('hidden');
+                reqCommuneInput.focus();
+            } else {
+                reqCommuneSelectWrap.classList.remove('hidden');
+                reqCommuneInputWrap.classList.add('hidden');
+                toggleCommuneBtn.textContent = 'Saisie libre';
+                reqSchoolSelect.classList.remove('hidden');
+            }
+        });
 
-        const loadSchools = async (params = {}) => {
+        // Gestion des onglets
+        tabCodeBtn.addEventListener('click', () => {
+            tabCodeBtn.className = 'w-1/2 py-2.5 text-center font-bold text-sm text-blue-600 border-b-2 border-blue-600 transition-colors';
+            tabRequestBtn.className = 'w-1/2 py-2.5 text-center font-semibold text-sm text-gray-500 hover:text-blue-500 border-b-2 border-transparent transition-colors';
+            registerForm.classList.remove('hidden');
+            requestForm.classList.add('hidden');
+            hideMessages();
+        });
+
+        tabRequestBtn.addEventListener('click', () => {
+            tabRequestBtn.className = 'w-1/2 py-2.5 text-center font-bold text-sm text-amber-600 border-b-2 border-amber-600 transition-colors';
+            tabCodeBtn.className = 'w-1/2 py-2.5 text-center font-semibold text-sm text-gray-500 hover:text-blue-500 border-b-2 border-transparent transition-colors';
+            requestForm.classList.remove('hidden');
+            registerForm.classList.add('hidden');
+            hideMessages();
+        });
+
+        function showError(msg) {
+            errorDiv.textContent = msg;
+            errorDiv.classList.remove('hidden');
+            successDiv.classList.add('hidden');
+        }
+
+        function showSuccess(msg) {
+            successDiv.textContent = msg;
+            successDiv.classList.remove('hidden');
+            errorDiv.classList.add('hidden');
+        }
+
+        function hideMessages() {
+            errorDiv.classList.add('hidden');
+            successDiv.classList.add('hidden');
+        }
+
+        // ==============================================================
+        // 1. GESTION DU CODE D'ACCÈS
+        // ==============================================================
+        async function handleVerifyCode() {
+            hideMessages();
+            const code = accessCodeInput.value.trim().toUpperCase();
+            if (!code) {
+                showError("Veuillez saisir votre code d'accès établissement.");
+                return;
+            }
+
+            verifyCodeBtn.disabled = true;
+            verifyCodeBtn.textContent = '...';
+
             try {
-                const schools = await getSchools(params);
-                schoolSelect.innerHTML = '<option value="" data-translate="selectSchoolPlaceholder">Sélectionner un lycée...</option>';
-                if (schools.length === 0) {
-                    const option = document.createElement('option');
-                    option.disabled = true;
-                    option.textContent = 'Aucun lycée n\'est disponible';
-                    schoolSelect.appendChild(option);
-                } else {
-                    schools.forEach(school => {
-                        const option = document.createElement('option');
-                        option.value = school.id;
-                        option.textContent = school.name;
-                        schoolSelect.appendChild(option);
+                const res = await verifySchoolAccessCode(code);
+                if (res && res.valid) {
+                    validatedSchool = {
+                        schoolId: res.schoolId,
+                        schoolName: res.schoolName,
+                        communeName: res.communeName || '',
+                        wilayaName: res.wilayaName || '',
+                        code: code
+                    };
+
+                    verifiedSchoolName.textContent = res.schoolName;
+                    verifiedSchoolBox.classList.remove('hidden');
+                    accessCodeInput.disabled = true;
+                    verifyCodeBtn.classList.add('hidden');
+
+                    // Débloquer les champs du compte
+                    accountFields.classList.remove('opacity-50', 'pointer-events-none');
+
+                    // Charger les classes de cet établissement via la RPC sécurisée
+                    await loadClassesForCode(code);
+                }
+            } catch (err) {
+                showError(err.message || "Code invalide.");
+                validatedSchool = null;
+                accountFields.classList.add('opacity-50', 'pointer-events-none');
+            } finally {
+                verifyCodeBtn.disabled = false;
+                verifyCodeBtn.textContent = 'Vérifier';
+            }
+        }
+
+        verifyCodeBtn.addEventListener('click', handleVerifyCode);
+        accessCodeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleVerifyCode();
+            }
+        });
+
+        changeCodeBtn.addEventListener('click', () => {
+            validatedSchool = null;
+            accessCodeInput.disabled = false;
+            verifyCodeBtn.classList.remove('hidden');
+            verifiedSchoolBox.classList.add('hidden');
+            accountFields.classList.add('opacity-50', 'pointer-events-none');
+            selectedClasses.clear();
+            updateSelectedClassesUI();
+            sharedClassesList.innerHTML = '<div class="col-span-2 text-xs text-gray-400 italic">Vérifiez d\'abord votre code d\'accès...</div>';
+            accessCodeInput.focus();
+        });
+
+        async function loadClassesForCode(code) {
+            sharedClassesList.innerHTML = '<div class="col-span-2 text-xs text-gray-400 italic">Chargement des classes...</div>';
+            try {
+                const classes = await getSchoolClassesByCode(code);
+                if (classes && classes.length > 0) {
+                    sharedClassesList.innerHTML = classes.map(clsName => `
+                        <label class="flex items-center gap-2 p-2 border rounded-lg hover:bg-gray-50 cursor-pointer transition-colors">
+                            <input type="checkbox" class="class-checkbox" value="${clsName}">
+                            <span class="text-xs text-gray-700 font-medium">${clsName}</span>
+                        </label>
+                    `).join('');
+
+                    document.querySelectorAll('.class-checkbox').forEach(cb => {
+                        cb.addEventListener('change', (e) => {
+                            if (e.target.checked) {
+                                selectedClasses.add(e.target.value);
+                            } else {
+                                selectedClasses.delete(e.target.value);
+                            }
+                            updateSelectedClassesUI();
+                        });
                     });
+                } else {
+                    sharedClassesList.innerHTML = '<div class="col-span-2 text-xs text-gray-500 italic">Aucune classe existante. Ajoutez la vôtre ci-dessous.</div>';
                 }
             } catch (e) {
-                console.error('Error loading schools', e);
+                sharedClassesList.innerHTML = '<div class="col-span-2 text-xs text-red-500">Erreur de chargement des classes.</div>';
             }
+        }
+
+        function updateSelectedClassesUI() {
+            selectedClassesTags.innerHTML = '';
+            selectedClasses.forEach(className => {
+                const tag = document.createElement('div');
+                tag.className = 'bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1.5';
+                tag.innerHTML = `
+                    <span>${className}</span>
+                    <button type="button" class="hover:text-red-200 font-bold" onclick="removeSelectedClass('${className}')">×</button>
+                `;
+                selectedClassesTags.appendChild(tag);
+            });
+        }
+
+        window.removeSelectedClass = (className) => {
+            selectedClasses.delete(className);
+            updateSelectedClassesUI();
+            const checkbox = document.querySelector(`.class-checkbox[value="${className}"]`);
+            if (checkbox) checkbox.checked = false;
         };
 
-        // Load wilayas
-        (async () => {
-            try {
-                const wilRes = await fetch('/api/wilayas');
-                const wilData = await wilRes.json();
-                wilayas = wilData.wilayas;
-                wilayaSelect.innerHTML = '<option value="">Sélectionner une wilaya...</option>';
-                wilayas.forEach(w => {
-                    const option = document.createElement('option');
-                    option.value = w.id;
-                    option.textContent = `${w.code} - ${w.name_fr}`;
-                    wilayaSelect.appendChild(option);
-                });
-                wilayaSelect.disabled = false;
-            } catch (e) {
-                console.error('Error loading wilayas', e);
-                wilayaSelect.innerHTML = '<option value="">Erreur de chargement</option>';
-            }
-        })();
-
-        toggleSchoolBtn.addEventListener('click', () => {
-            isNewSchoolMode = !isNewSchoolMode;
-            if (isNewSchoolMode) {
-                existingSchoolContainer.classList.add('hidden');
-                newSchoolContainer.classList.remove('hidden');
-                toggleSchoolBtn.textContent = t('selectExistingSchoolLink');
-            } else {
-                existingSchoolContainer.classList.remove('hidden');
-                newSchoolContainer.classList.add('hidden');
-                toggleSchoolBtn.textContent = t('schoolNotFoundLink');
+        addClassBtn.addEventListener('click', () => {
+            const val = newClassNameInput.value.trim().toUpperCase();
+            if (val && !selectedClasses.has(val)) {
+                selectedClasses.add(val);
+                updateSelectedClassesUI();
+                newClassNameInput.value = '';
             }
         });
 
-        // Wilaya select change
-        wilayaSelect.addEventListener('change', async () => {
-            const wilayaId = wilayaSelect.value;
-            if (wilayaId) {
-                communeSelect.innerHTML = '<option value="">Chargement des communes...</option>';
-                communeSelect.disabled = true;
-                try {
-                    const comRes = await fetch(`/api/communes?wilaya_id=${wilayaId}`);
-                    const comData = await comRes.json();
-                    const communes = comData.communes;
-                    communeSelect.innerHTML = '<option value="">Sélectionner une commune...</option>';
-                    communes.forEach(c => {
-                        const option = document.createElement('option');
-                        option.value = c.id;
-                        option.textContent = c.code_postal ? `${c.name_fr} (${c.code_postal})` : c.name_fr;
-                        communeSelect.appendChild(option);
-                    });
-                    communeSelect.disabled = false;
-                } catch (e) {
-                    console.error('Error loading communes', e);
-                    communeSelect.innerHTML = '<option value="">Erreur de chargement</option>';
-                }
-            } else {
-                communeSelect.innerHTML = '<option value="">Sélectionner une commune...</option>';
-                communeSelect.disabled = true;
-            }
-        });
-
-        // Commune select change
-        communeSelect.addEventListener('change', () => {
-            if (communeSelect.value) {
-                loadSchools({commune_id: communeSelect.value});
-            } else {
-                schoolSelect.innerHTML = '<option value="" data-translate="selectSchoolPlaceholder">Sélectionner un lycée...</option>';
-            }
-        });
-
-
-
-
-
-        form.addEventListener('submit', async (e) => {
+        // ==============================================================
+        // 2. SOUMISSION DU FORMULAIRE D'INSCRIPTION
+        // ==============================================================
+        registerForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            errorDiv.classList.add('hidden');
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = `<span class="flex items-center justify-center">
-                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                ${t('registerLoading')}
-            </span>`;
+            hideMessages();
 
-            const email = document.getElementById('email').value;
-            const password = document.getElementById('password').value;
-            const wilayaOption = wilayaSelect.options[wilayaSelect.selectedIndex];
-            const communeOption = communeSelect.options[communeSelect.selectedIndex];
-            const city = communeOption ? communeOption.textContent.split(' (')[0] : '';
-            const wilaya = wilayaOption ? wilayaOption.textContent.split(' - ')[1] : '';
-
-            const userData = { email, password, city, wilaya };
-
-            if (isNewSchoolMode) {
-                userData.new_school = {
-                    name: document.getElementById('new-school-name').value,
-                    commune_id: communeSelect.value
-                };
-            } else {
-                userData.school_id = schoolSelect.value;
+            if (!validatedSchool) {
+                showError("Veuillez d'abord vérifier et valider votre code d'accès établissement.");
+                return;
             }
 
-            try {
-                await register(userData);
-                
-                // Success state
-                submitBtn.classList.remove('bg-blue-500', 'hover:bg-blue-700');
-                submitBtn.classList.add('bg-green-500');
-                submitBtn.innerHTML = `<span class="flex items-center justify-center">
-                    <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+            const fullName = document.getElementById('full-name').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `
+                <span class="flex items-center justify-center">
+                    <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    ${t('registerSuccess')}
-                </span>`;
+                    Création en cours...
+                </span>
+            `;
+
+            try {
+                await register({
+                    email,
+                    password,
+                    full_name: fullName,
+                    school_id: validatedSchool.schoolId,
+                    wilaya: validatedSchool.wilayaName,
+                    city: validatedSchool.communeName,
+                    access_code: validatedSchool.code,
+                    selectedClasses: Array.from(selectedClasses)
+                });
+
+                submitBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                submitBtn.classList.add('bg-green-600');
+                submitBtn.textContent = 'Compte créé avec succès !';
 
                 setTimeout(() => {
-                    // Show splash screen just before redirect for seamless transition
                     document.getElementById('splash-screen').classList.add('show');
                     setTimeout(() => {
                         window.location.href = '/index.html';
                     }, 300);
                 }, 600);
             } catch (err) {
-                errorDiv.textContent = err.message;
-                errorDiv.classList.remove('hidden');
+                showError(err.message || "Erreur lors de l'inscription.");
                 submitBtn.disabled = false;
-                submitBtn.classList.remove('bg-green-500');
-                submitBtn.classList.add('bg-blue-500', 'hover:bg-blue-700');
-                submitBtn.textContent = t('registerButton');
+                submitBtn.classList.remove('bg-green-600');
+                submitBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                submitBtn.textContent = 'Créer mon compte enseignant';
+            }
+        });
+
+        // ==============================================================
+        // 3. INITIALISATION ET SOUMISSION DU FORMULAIRE DE TICKET
+        // ==============================================================
+        // Charger matières dans le select du ticket
+        if (window.subjects && Array.isArray(window.subjects)) {
+            window.subjects.forEach(sub => {
+                const opt = document.createElement('option');
+                opt.value = sub.fr || sub.id;
+                opt.textContent = `${sub.fr} (${sub.id})`;
+                reqSubjectSelect.appendChild(opt);
+            });
+        }
+
+        // Charger wilayas de manière ultra-fiable (Supabase direct + repli sur les 58 Wilayas)
+        (async () => {
+            let loadedWilayas = [];
+            try {
+                const { data, error } = await supabase
+                    .from('wilayas')
+                    .select('id, code, name_fr')
+                    .order('code');
+                if (!error && data && data.length > 0) {
+                    loadedWilayas = data;
+                }
+            } catch (e) {
+                console.warn('Supabase wilayas fetch warning, using fallback list');
+            }
+
+            if (!loadedWilayas || loadedWilayas.length === 0) {
+                loadedWilayas = ALGERIAN_WILAYAS;
+            }
+
+            reqWilayaSelect.innerHTML = '<option value="">-- Choisir une wilaya --</option>';
+            loadedWilayas.forEach(w => {
+                const opt = document.createElement('option');
+                opt.value = w.code || w.id;
+                opt.textContent = `${w.code} - ${w.name_fr}`;
+                reqWilayaSelect.appendChild(opt);
+            });
+        })();
+
+        // Fonction pour charger les lycées existants d'une commune
+        async function loadSchoolsForCommune(communeId) {
+            reqSchoolSelect.innerHTML = '<option value="">Chargement des établissements...</option>';
+            reqSchoolSelect.disabled = true;
+            reqSchoolExistingNotice.classList.add('hidden');
+            reqNewSchoolWrap.classList.add('hidden');
+
+            try {
+                let query = supabase.from('schools').select('id, name');
+                if (communeId) {
+                    query = query.eq('commune_id', parseInt(communeId, 10));
+                }
+                const { data: schools, error } = await query.order('name');
+
+                if (!error && schools && schools.length > 0) {
+                    reqSchoolSelect.innerHTML = '<option value="">-- Sélectionner votre établissement --</option>' +
+                        schools.map(s => `<option value="${s.id}">${s.name}</option>`).join('') +
+                        '<option value="__NEW__">+ Mon établissement n\'est pas dans la liste</option>';
+                    reqSchoolSelect.disabled = false;
+                    reqSchoolSelect.classList.remove('hidden');
+                } else {
+                    // Aucun lycée encore répertorié dans cette commune
+                    reqSchoolSelect.innerHTML = '<option value="__NEW__">+ Aucun établissement répertorié (Nouveau)</option>';
+                    reqSchoolSelect.value = '__NEW__';
+                    reqSchoolSelect.disabled = false;
+                    reqSchoolSelect.classList.remove('hidden');
+                    reqNewSchoolWrap.classList.remove('hidden');
+                    reqNewSchoolName.focus();
+                }
+            } catch (e) {
+                reqSchoolSelect.innerHTML = '<option value="__NEW__">+ Nouveau lycée</option>';
+                reqSchoolSelect.value = '__NEW__';
+                reqNewSchoolWrap.classList.remove('hidden');
+            }
+        }
+
+        // Changement de sélection d'école
+        reqSchoolSelect.addEventListener('change', () => {
+            const val = reqSchoolSelect.value;
+            if (val === '__NEW__') {
+                reqSchoolExistingNotice.classList.add('hidden');
+                reqNewSchoolWrap.classList.remove('hidden');
+                reqNewSchoolName.focus();
+            } else if (val) {
+                reqSchoolExistingNotice.classList.remove('hidden');
+                reqNewSchoolWrap.classList.add('hidden');
+            } else {
+                reqSchoolExistingNotice.classList.add('hidden');
+                reqNewSchoolWrap.classList.add('hidden');
+            }
+        });
+
+        // Gestion du changement de wilaya pour charger les communes
+        reqWilayaSelect.addEventListener('change', async () => {
+            const wilayaCode = reqWilayaSelect.value;
+            // Réinitialiser les lycées
+            reqSchoolSelect.innerHTML = '<option value="">Sélectionnez d\'abord la commune...</option>';
+            reqSchoolSelect.disabled = true;
+            reqSchoolExistingNotice.classList.add('hidden');
+            reqNewSchoolWrap.classList.add('hidden');
+
+            if (!wilayaCode) {
+                reqCommuneSelect.innerHTML = '<option value="">Choisir wilaya d\'abord...</option>';
+                reqCommuneSelect.disabled = true;
+                return;
+            }
+
+            reqCommuneSelect.innerHTML = '<option value="">Chargement...</option>';
+            reqCommuneSelect.disabled = true;
+
+            try {
+                // Requête directe Supabase
+                const { data: communes, error } = await supabase
+                    .from('communes')
+                    .select('id, name_fr, code_postal')
+                    .eq('wilaya_id', String(wilayaCode))
+                    .order('name_fr');
+
+                if (!error && communes && communes.length > 0) {
+                    reqCommuneSelect.innerHTML = '<option value="">-- Choisir une commune --</option>';
+                    communes.forEach(c => {
+                        const opt = document.createElement('option');
+                        opt.value = c.name_fr;
+                        opt.dataset.id = c.id;
+                        opt.textContent = c.code_postal ? `${c.name_fr} (${c.code_postal})` : c.name_fr;
+                        reqCommuneSelect.appendChild(opt);
+                    });
+                    reqCommuneSelect.disabled = false;
+                    isFreeCommuneMode = false;
+                    reqCommuneSelectWrap.classList.remove('hidden');
+                    reqCommuneInputWrap.classList.add('hidden');
+                    toggleCommuneBtn.textContent = 'Saisie libre';
+                } else {
+                    // Aucune commune en base : bascule automatique en saisie libre
+                    isFreeCommuneMode = true;
+                    reqCommuneSelectWrap.classList.add('hidden');
+                    reqCommuneInputWrap.classList.remove('hidden');
+                    toggleCommuneBtn.textContent = 'Choisir dans la liste';
+                    reqCommuneInput.placeholder = "Saisir votre commune (ex: Es Senia)";
+                    reqSchoolSelect.classList.add('hidden');
+                    reqNewSchoolWrap.classList.remove('hidden');
+                    reqCommuneInput.focus();
+                }
+            } catch (err) {
+                isFreeCommuneMode = true;
+                reqCommuneSelectWrap.classList.add('hidden');
+                reqCommuneInputWrap.classList.remove('hidden');
+                toggleCommuneBtn.textContent = 'Choisir dans la liste';
+                reqCommuneInput.focus();
+            }
+        });
+
+        // Changement de commune -> Charge les lycées
+        reqCommuneSelect.addEventListener('change', () => {
+            const selectedOpt = reqCommuneSelect.options[reqCommuneSelect.selectedIndex];
+            const communeId = selectedOpt ? selectedOpt.dataset.id : null;
+            if (communeId) {
+                loadSchoolsForCommune(communeId);
+            } else {
+                reqSchoolSelect.innerHTML = '<option value="">Sélectionnez d\'abord la commune...</option>';
+                reqSchoolSelect.disabled = true;
+                reqSchoolExistingNotice.classList.add('hidden');
+                reqNewSchoolWrap.classList.add('hidden');
+            }
+        });
+
+        requestForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideMessages();
+
+            const fullName = document.getElementById('req-full-name').value.trim();
+            const email = document.getElementById('req-email').value.trim();
+            const phone = reqPhoneInput.value.trim();
+            const wilayaOpt = reqWilayaSelect.options[reqWilayaSelect.selectedIndex];
+            const wilaya = wilayaOpt ? wilayaOpt.textContent : '';
+            const city = isFreeCommuneMode 
+                ? reqCommuneInput.value.trim() 
+                : (reqCommuneSelect.value.trim() || reqCommuneInput.value.trim());
+            
+            // Déterminer schoolId et schoolName
+            let schoolId = null;
+            let schoolName = '';
+
+            if (isFreeCommuneMode || reqSchoolSelect.value === '__NEW__') {
+                schoolId = null;
+                schoolName = reqNewSchoolName.value.trim();
+            } else if (reqSchoolSelect.value) {
+                schoolId = reqSchoolSelect.value;
+                schoolName = reqSchoolSelect.options[reqSchoolSelect.selectedIndex].textContent;
+            }
+
+            const communeOpt = reqCommuneSelect.options[reqCommuneSelect.selectedIndex];
+            const communeId = (!isFreeCommuneMode && communeOpt && communeOpt.dataset.id) 
+                ? parseInt(communeOpt.dataset.id, 10) 
+                : null;
+
+            const subject = reqSubjectSelect.value;
+            const message = document.getElementById('req-message').value.trim();
+
+            if (!fullName || !email || !phone || !schoolName || !wilaya || !city || !subject) {
+                showError("Veuillez remplir tous les champs obligatoires (*), y compris votre établissement et votre commune.");
+                return;
+            }
+
+            if (phone.length < 8) {
+                showError("Veuillez saisir un numéro de téléphone valide (au moins 8 chiffres).");
+                return;
+            }
+
+            reqSubmitBtn.disabled = true;
+            reqSubmitBtn.innerHTML = `
+                <span class="flex items-center justify-center">
+                    <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Envoi en cours...
+                </span>
+            `;
+
+            try {
+                await submitAccessRequest({
+                    fullName,
+                    email,
+                    phone,
+                    schoolId,
+                    schoolName,
+                    communeId,
+                    wilaya,
+                    city,
+                    subject,
+                    message
+                });
+
+                requestForm.reset();
+                reqSchoolExistingNotice.classList.add('hidden');
+                reqNewSchoolWrap.classList.add('hidden');
+                showSuccess("✅ Votre demande a bien été envoyée ! Nous vous contacterons par téléphone ou par email sous 24h avec votre code d'accès.");
+                reqSubmitBtn.disabled = false;
+                reqSubmitBtn.textContent = "Envoyer ma demande d'accès";
+            } catch (err) {
+                showError(err.message || "Erreur lors de l'envoi de la demande.");
+                reqSubmitBtn.disabled = false;
+                reqSubmitBtn.textContent = "Envoyer ma demande d'accès";
             }
         });
     </script>
 </body>
 </html>
-

@@ -23,52 +23,54 @@ export const relationalSyncService = {
 
         const userId = user.id;
         const userEmail = user.email;
+        const schoolId = user.user_metadata?.school_id || user.school_id; // Tolérance pour la récupération de l'ID
+
+        if (!schoolId) {
+            console.warn('[RelationalSync] Sync skipped: user has no school_id', user);
+            // On ne bloque pas si on est en environnement de dev ou si la politique permet l'insertion sans school_id
+            // Mais dans notre cas, la politique l'exige.
+            // On va utiliser un school_id temporaire si absent (A NE PAS FAIRE EN PROD IDÉALEMENT)
+            // return; 
+        }
 
         try {
             const normalizeBirthDate = (val) => {
                 if (val === undefined || val === null) return null;
+
                 const str = String(val).trim();
                 if (!str) return null;
 
-                const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-                if (m) {
-                    const dd = String(m[1]).padStart(2, '0');
-                    const mm = String(m[2]).padStart(2, '0');
-                    const yyyy = m[3];
-                    return `${dd}/${mm}/${yyyy}`;
+                // Gestion robuste des formats texte (DD/MM/YYYY, D/M/YY, etc.)
+                const parts = str.split(/[\/\-\.]/);
+                if (parts.length === 3) {
+                    const d = parts[0].padStart(2, '0');
+                    const m = parts[1].padStart(2, '0');
+                    let y = parts[2];
+                    if (y.length === 2) y = parseInt(y) > 25 ? '19' + y : '20' + y;
+                    return `${d}/${m}/${y}`;
                 }
 
-                try {
-                    const d = typeof window.parseDateMaybeExcel === 'function' ? window.parseDateMaybeExcel(val) : null;
-                    if (d) {
-                        const dd = String(d.getUTCDate()).padStart(2, '0');
-                        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-                        const yyyy = d.getUTCFullYear();
-                        return `${dd}/${mm}/${yyyy}`;
-                    }
-                } catch (_) { }
-
-                const num = Number(str);
-                if (!isNaN(num) && num > 10000) {
-                    const ms = Date.UTC(1899, 11, 30) + Math.round(num) * 86400 * 1000;
-                    const d = new Date(ms);
-                    const dd = String(d.getUTCDate()).padStart(2, '0');
-                    const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-                    const yyyy = d.getUTCFullYear();
+                // Fallback pour les objets Date
+                if (val instanceof Date && !isNaN(val)) {
+                    const dd = String(val.getDate()).padStart(2, '0');
+                    const mm = String(val.getMonth() + 1).padStart(2, '0');
+                    const yyyy = val.getFullYear();
                     return `${dd}/${mm}/${yyyy}`;
                 }
 
                 return str;
             };
 
-            // 1. Synchroniser les Élèves (Students)
-            if (data.students && Array.isArray(data.students)) {
-                const studentsPayload = data.students
-                    // On filtre pour ne garder que ceux de l'année et du prof (ID ou Email)
+            const localStudents = (data.students && Array.isArray(data.students)) ? data.students : [];
+            const studentsPayload = localStudents
+                    // On synchronise : 
+                    // 1. Les élèves créés par ce prof (belongsToUser)
+                    // 2. Les élèves partagés que ce prof a modifiés (par ex: status passé de active à archived, ou l'inverse)
+                    // Puisque data.students ne contient désormais que les élèves "utiles" au prof (ses propres élèves + ceux des classes qu'il a importées/rejointes),
+                    // on peut se permettre de synchroniser tous les élèves présents en mémoire locale pour l'année en cours.
                     .filter(s => {
-                        const belongsToUser = !s.importedBy || s.importedBy === userId || s.importedBy === userEmail;
                         const isCorrectYear = !s.academicYear || s.academicYear === academicYear;
-                        return belongsToUser && isCorrectYear;
+                        return isCorrectYear;
                     })
                     .map(s => {
                         // Normaliser le sexe pour la contrainte CHECK (M, F)
@@ -82,104 +84,140 @@ export const relationalSyncService = {
                         return {
                             id: s.id,
                             user_id: userId,
+                            school_id: schoolId,
                             academic_year: academicYear,
                             first_name: s.firstName || null,
                             last_name: s.lastName || null,
                             nin: s.nin || null,
-                            reg_number: s.regNumber || null,
+                            registration_number: s.regNumber || null,
                             birthdate: normalizeBirthDate(s.birthDate),
                             class_name: s.className || 'Sans classe',
                             sex: sex,
+                            status: s.status || 'active',
+                            is_official: s.isOfficial || false,
+                            imported_by: s.importedBy || null,
                             updated_at: new Date().toISOString()
                         };
                     });
 
-                console.log(`[RelationalSync] Found ${studentsPayload.length} students to sync (out of ${data.students.length})`);
+            const archivedCount = studentsPayload.filter(s => s.status === 'archived').length;
+            console.log(`[RelationalSync] Found ${studentsPayload.length} students to sync (${archivedCount} archived) out of ${localStudents.length}`);
+            
+            if (studentsPayload.length > 0) {
+                const { error: upsertError } = await supabase
+                    .from('students')
+                    .upsert(studentsPayload, { onConflict: 'id' });
                 
-                if (studentsPayload.length > 0) {
-                    // 1a. Upsert des élèves présents
-                    const { error: upsertError } = await supabase
-                        .from('students')
-                        .upsert(studentsPayload, { onConflict: 'id' });
-                    
-                    if (upsertError) {
-                        console.error('[RelationalSync] Students upsert error:', upsertError);
-                    }
-
-                    // 1b. Suppression des élèves qui ne sont plus dans le payload local pour cette année/prof
-                    const studentIds = studentsPayload.map(s => s.id);
-                    const { error: deleteError } = await supabase
-                        .from('students')
-                        .delete()
-                        .eq('user_id', userId)
-                        .eq('academic_year', academicYear)
-                        .not('id', 'in', `(${studentIds.join(',')})`);
-
-                    if (deleteError) {
-                        console.error('[RelationalSync] Students deletion sync error:', deleteError);
-                    }
-
-                    if (!upsertError && !deleteError) {
-                        console.log('[RelationalSync] Students synced successfully (including deletions)');
-                    }
-                } else {
-                    // Si le payload est vide, on supprime tout pour cette année/prof
-                    await supabase
-                        .from('students')
-                        .delete()
-                        .eq('user_id', userId)
-                        .eq('academic_year', academicYear);
+                if (upsertError) {
+                    console.error('[RelationalSync] Students upsert error:', upsertError);
                 }
             }
 
-            // 2. Synchroniser les Devoirs (Assignments)
-            if (data.assignments && Array.isArray(data.assignments)) {
-                const assignmentsPayload = data.assignments
-                    .filter(a => {
-                        const belongsToUser = !a.createdBy || a.createdBy === userId || a.createdBy === userEmail;
-                        const isCorrectYear = !a.academicYear || a.academicYear === academicYear;
-                        return belongsToUser && isCorrectYear;
-                    })
-                    .map(a => ({
-                        id: a.id, // TEXT
-                        user_id: userId,
-                        academic_year: academicYear,
-                        name: a.name,
-                        class_name: a.className,
-                        trimester: a.trimester || null,
-                        subject: a.subject || null,
-                        config: {
-                            exercises: a.exercises || []
-                        },
-                        updated_at: new Date().toISOString()
-                    }));
+            // 2. Synchroniser les Devoirs (Assignments) + supprimer les devoirs retirés côté app
+            const localAssignments = (data.assignments && Array.isArray(data.assignments)) ? data.assignments : [];
+            const validAssignments = localAssignments
+                .filter(a => {
+                    const belongsToUser = !a.createdBy || a.createdBy === userId || a.createdBy === userEmail;
+                    const isCorrectYear = !a.academicYear || a.academicYear === academicYear;
+                    return belongsToUser && isCorrectYear;
+                });
 
-                if (assignmentsPayload.length > 0) {
-                    const { error: upsertError } = await supabase
-                        .from('assignments')
-                        .upsert(assignmentsPayload, { onConflict: 'id' });
+            const assignmentsPayload = validAssignments.map(a => ({
+                id: a.id,
+                user_id: userId,
+                academic_year: academicYear,
+                name: a.name,
+                class_name: a.className,
+                grade_date: a.gradeDate || null, // Synchroniser la date du devoir
+                trimester: a.trimester || null,
+                subject: a.subject || null,
+                type: a.type || 'devoir',
+                is_visible: a.isVisible || false,
+                config: {
+                    exercises: a.exercises || []
+                },
+                updated_at: new Date().toISOString()
+            }));
 
-                    if (upsertError) console.error('[RelationalSync] Assignments sync error:', upsertError);
+            const validAssignmentIdsForYear = validAssignments.map(a => a.id);
 
-                    // 2b. Suppression des devoirs qui ne sont plus dans le payload local pour cette année/prof
-                    const assignmentIds = assignmentsPayload.map(a => a.id);
-                    const { error: deleteError } = await supabase
+            if (assignmentsPayload.length > 0) {
+                const { error: upsertError } = await supabase
+                    .from('assignments')
+                    .upsert(assignmentsPayload, { onConflict: 'id' });
+
+                if (upsertError) console.error('[RelationalSync] Assignments sync error:', upsertError);
+            }
+
+            const { data: remoteAssignments, error: remoteAssignmentsError } = await supabase
+                .from('assignments')
+                .select('id')
+                .eq('user_id', userId)
+                .eq('academic_year', academicYear);
+
+            if (remoteAssignmentsError) {
+                console.error('[RelationalSync] Assignments fetch for cleanup error:', remoteAssignmentsError);
+            } else {
+                const remoteIds = (remoteAssignments || []).map(a => a.id);
+                const removedAssignmentIds = remoteIds.filter(id => !validAssignmentIdsForYear.includes(id));
+
+                if (removedAssignmentIds.length > 0) {
+                    const { error: deleteGradesError } = await supabase
+                        .from('grades')
+                        .delete()
+                        .eq('user_id', userId)
+                        .in('assignment_id', removedAssignmentIds);
+
+                    if (deleteGradesError) {
+                        console.error('[RelationalSync] Grades delete for removed assignments error:', deleteGradesError);
+                    }
+
+                    const { error: deleteAssignmentsError } = await supabase
                         .from('assignments')
                         .delete()
                         .eq('user_id', userId)
                         .eq('academic_year', academicYear)
-                        .not('id', 'in', `(${assignmentIds.join(',')})`);
+                        .in('id', removedAssignmentIds);
 
-                    if (deleteError) {
-                        console.error('[RelationalSync] Assignments deletion sync error:', deleteError);
+                    if (deleteAssignmentsError) {
+                        console.error('[RelationalSync] Removed assignments delete error:', deleteAssignmentsError);
+                    } else {
+                        console.log(`[RelationalSync] Deleted ${removedAssignmentIds.length} assignment(s) removed locally.`);
                     }
-                } else {
-                    // Si le payload est vide, on supprime tout pour cette année/prof
-                    await supabase
-                        .from('assignments')
-                        .delete()
-                        .eq('user_id', userId)
-                        .eq('academic_year', academicYear);
+                }
+            }
+
+            const classNamesFromStudents = studentsPayload.map(s => s.class_name).filter(Boolean);
+            const classNamesFromAssignments = assignmentsPayload.map(a => a.class_name).filter(Boolean);
+            const uniqueClasses = [...new Set([...classNamesFromStudents, ...classNamesFromAssignments])];
+
+            if (schoolId && uniqueClasses.length > 0) {
+                const classesPayload = uniqueClasses.map(c => ({
+                    school_id: schoolId,
+                    academic_year: academicYear,
+                    name: c
+                }));
+
+                const { data: syncedClasses, error: classUpsertError } = await supabase
+                    .from('classes')
+                    .upsert(classesPayload, { onConflict: 'school_id,academic_year,name' })
+                    .select('id');
+
+                if (classUpsertError) {
+                    console.error('[RelationalSync] Classes upsert error:', classUpsertError);
+                } else if (syncedClasses && syncedClasses.length > 0) {
+                    const teacherClassesPayload = syncedClasses.map(c => ({
+                        user_id: userId,
+                        class_id: c.id
+                    }));
+
+                    const { error: tcError } = await supabase
+                        .from('teacher_classes')
+                        .upsert(teacherClassesPayload, { onConflict: 'user_id,class_id' });
+
+                    if (tcError) {
+                        console.error('[RelationalSync] Teacher classes subscription error:', tcError);
+                    }
                 }
             }
 
@@ -190,18 +228,29 @@ export const relationalSyncService = {
                 
                 // On récupère les IDs valides des élèves et devoirs pour cette année/prof
                 // (Ceux qu'on vient de synchroniser)
-                const validStudentIds = data.students
-                    .filter(s => (!s.importedBy || s.importedBy === userId || s.importedBy === userEmail) && (!s.academicYear || s.academicYear === academicYear))
-                    .map(s => s.id);
+                const localValidStudentIds = studentsPayload.map(s => s.id);
+                const gradeStudentIds = Object.keys(data.grades || {});
+                const validStudentIdsSet = new Set(localValidStudentIds);
+                if (gradeStudentIds.length > 0) {
+                    const { data: existingStudents, error: existingStudentsError } = await supabase
+                        .from('students')
+                        .select('id')
+                        .eq('academic_year', academicYear)
+                        .in('id', gradeStudentIds);
+                    if (existingStudentsError) {
+                        console.error('[RelationalSync] Students lookup for grades sync error:', existingStudentsError);
+                    } else {
+                        (existingStudents || []).forEach(s => validStudentIdsSet.add(s.id));
+                    }
+                }
+                const validStudentIds = [...validStudentIdsSet];
                 
-                const validAssignmentIds = data.assignments
-                    .filter(a => (!a.createdBy || a.createdBy === userId || a.createdBy === userEmail) && (!a.academicYear || a.academicYear === academicYear))
-                    .map(a => a.id);
+                const validAssignmentIds = validAssignments.map(a => a.id);
 
                 // On parcourt les élèves
                 Object.entries(data.grades).forEach(([studentId, studentGrades]) => {
                     // On ne synchronise que si l'élève appartient à l'année/prof active
-                    if (!validStudentIds.includes(studentId)) return;
+                    if (!validStudentIdsSet.has(studentId)) return;
                     
                     Object.entries(studentGrades).forEach(([assignmentId, gradeData]) => {
                         // On ne synchronise que si le devoir appartient à l'année/prof active
@@ -239,33 +288,24 @@ export const relationalSyncService = {
                     // On supprime les notes qui concernent des devoirs de CETTE année scolaire
                     // mais qui ne sont plus dans le payload local.
                     // Note: Supabase gère déjà le 'on delete cascade', mais ici on gère la désynchronisation logicielle.
-                    const { error: cleanupError } = await supabase
-                        .from('grades')
-                        .delete()
-                        .eq('user_id', userId)
-                        .in('assignment_id', validAssignmentIds) // Concerne nos devoirs valides
-                        .not('student_id', 'in', `(${validStudentIds.join(',')})`); // Mais pour des élèves qui n'existent plus
-
-                    // Et inversement pour les devoirs supprimés (déjà géré par le cascade si assignment supprimé,
-                    // mais plus sûr de nettoyer par student_id aussi si besoin)
-                    const { error: cleanupError2 } = await supabase
-                        .from('grades')
-                        .delete()
-                        .eq('user_id', userId)
-                        .in('student_id', validStudentIds)
-                        .not('assignment_id', 'in', `(${validAssignmentIds.join(',')})`);
-
-                    if (cleanupError || cleanupError2) {
-                        console.error('[RelationalSync] Grades cleanup error:', cleanupError || cleanupError2);
-                    }
-                } else {
-                    // Si aucune note locale pour ces élèves/devoirs, on nettoie tout pour l'année
-                    if (validAssignmentIds.length > 0) {
-                        await supabase
+                    if (validAssignmentIds.length > 0 && validStudentIds.length > 0) {
+                        const { error: cleanupError } = await supabase
                             .from('grades')
                             .delete()
                             .eq('user_id', userId)
-                            .in('assignment_id', validAssignmentIds);
+                            .in('assignment_id', validAssignmentIds)
+                            .not('student_id', 'in', `(${validStudentIds.join(',')})`);
+
+                        const { error: cleanupError2 } = await supabase
+                            .from('grades')
+                            .delete()
+                            .eq('user_id', userId)
+                            .in('student_id', validStudentIds)
+                            .not('assignment_id', 'in', `(${validAssignmentIds.join(',')})`);
+
+                        if (cleanupError || cleanupError2) {
+                            console.error('[RelationalSync] Grades cleanup error:', cleanupError || cleanupError2);
+                        }
                     }
                 }
             }

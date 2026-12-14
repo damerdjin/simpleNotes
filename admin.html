@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administration - simpleNotes</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .badge-pending { background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+        .badge-approved { background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+        .badge-rejected { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .badge-blocked { background-color: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+        .badge-active { background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 antialiased font-sans">
+
+    <!-- Top Navigation -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+                    ⚡
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-900 text-base">simpleNotes</span>
+                        <span class="bg-purple-100 text-purple-700 text-[11px] font-bold px-2 py-0.5 rounded-full border border-purple-200">
+                            Super-Admin
+                        </span>
+                    </div>
+                    <span class="text-xs text-slate-500">Gestion des accès & comptes</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <a href="/index.html" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors">
+                    <i class="fa-solid fa-chalkboard-user text-blue-600"></i>
+                    <span>Mon Espace Enseignant</span>
+                </a>
+                <button id="logout-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>Déconnexion</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Header Banner -->
+        <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">Portail d'Administration</h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                    Connecté en tant que <strong class="text-purple-700">oudjenaz31@gmail.com</strong>
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="refresh-btn" class="bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-2 shadow-xs transition-colors">
+                    <i class="fa-solid fa-rotate text-slate-500"></i>
+                    <span>Actualiser</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Onglets principaux : Demandes d'accès / Comptes Enseignants / Établissements -->
+        <div class="flex items-center gap-2 mb-8 border-b border-slate-200 pb-3 flex-wrap">
+            <button id="nav-btn-requests" class="px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-purple-600 text-white shadow-xs transition-all flex items-center gap-2">
+                <i class="fa-solid fa-inbox"></i>
+                <span>Demandes d'accès (Tickets)</span>
+                <span id="badge-nav-pending" class="bg-amber-400 text-slate-900 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full hidden">0</span>
+            </button>
+            <button id="nav-btn-teachers" class="px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-white text-slate-600 hover:text-slate-900 border border-slate-200 transition-all flex items-center gap-2">
+                <i class="fa-solid fa-users"></i>
+                <span>Comptes Enseignants</span>
+                <span id="badge-nav-teachers-total" class="bg-slate-100 text-slate-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+            </button>
+            <button id="nav-btn-schools" class="px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-white text-slate-600 hover:text-slate-900 border border-slate-200 transition-all flex items-center gap-2">
+                <i class="fa-solid fa-school"></i>
+                <span>Établissements</span>
+                <span id="badge-nav-schools-total" class="bg-slate-100 text-slate-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+            </button>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- SECTION 1 : DEMANDES D'ACCÈS (TICKETS)                         -->
+        <!-- ============================================================== -->
+        <div id="section-requests">
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-amber-700 uppercase tracking-wider">En attente</span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-pending">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Demandes à traiter</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Validées</span>
+                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-approved">0</div>
+                    <div class="text-[11px] text-emerald-600 font-semibold mt-1" id="kpi-approved-sub">0 connecté(s)</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-red-700 uppercase tracking-wider">Rejetées</span>
+                        <i class="fa-solid fa-circle-xmark text-red-400"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-rejected">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Demandes refusées</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Total Tickets</span>
+                        <i class="fa-solid fa-inbox text-blue-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-total">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Toutes demandes</div>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 mb-6">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-1.5 p-1 bg-slate-100 rounded-lg w-full sm:w-auto">
+                        <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition-colors bg-white text-slate-900 shadow-xs" data-status="pending">
+                            En attente (<span id="tab-count-pending">0</span>)
+                        </button>
+                        <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="approved">
+                            Validées
+                        </button>
+                        <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="rejected">
+                            Rejetées
+                        </button>
+                        <button class="filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors" data-status="all">
+                            Toutes
+                        </button>
+                    </div>
+
+                    <div class="relative w-full sm:w-72">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                        <input type="text" id="search-input" placeholder="Rechercher nom, lycée, ville, tél..."
+                            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Requests List -->
+            <div id="requests-container" class="space-y-4">
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                    <p>Chargement des demandes...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- SECTION 2 : COMPTES ENSEIGNANTS                                -->
+        <!-- ============================================================== -->
+        <div id="section-teachers" class="hidden">
+            <!-- KPI Cards Teachers -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">Total Enseignants</span>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-t-total">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Comptes enregistrés</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider block mb-2">Comptes Actifs</span>
+                    <div class="text-3xl font-extrabold text-emerald-700" id="kpi-t-active">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Accès autorisé</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <span class="text-xs font-bold text-red-700 uppercase tracking-wider block mb-2">Comptes Bloqués</span>
+                    <div class="text-3xl font-extrabold text-red-600" id="kpi-t-blocked">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Accès suspendu</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <span class="text-xs font-bold text-purple-700 uppercase tracking-wider block mb-2">Établissements</span>
+                    <div class="text-3xl font-extrabold text-purple-900" id="kpi-t-schools">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Lycées couverts</div>
+                </div>
+            </div>
+
+            <!-- Cascade Filters for Teachers -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 mb-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Filtrer par Wilaya</label>
+                        <select id="filter-t-wilaya" class="w-full text-xs py-1.5 px-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Toutes les wilayas</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Filtrer par Commune</label>
+                        <select id="filter-t-city" class="w-full text-xs py-1.5 px-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Toutes les communes</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Filtrer par Établissement</label>
+                        <select id="filter-t-school" class="w-full text-xs py-1.5 px-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Tous les établissements</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Statut du compte</label>
+                        <select id="filter-t-status" class="w-full text-xs py-1.5 px-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Tous les statuts</option>
+                            <option value="active">Actifs uniquement</option>
+                            <option value="blocked">Bloqués uniquement</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Recherche</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input type="text" id="search-teachers-input" placeholder="Nom ou email..."
+                                class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teachers List Container -->
+            <div id="teachers-container" class="space-y-4">
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                    <p>Chargement des enseignants...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- SECTION 3 : ÉTABLISSEMENTS (GESTION & CODES D'ACCÈS)           -->
+        <!-- ============================================================== -->
+        <div id="section-schools" class="hidden">
+            <!-- Header & Action -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                <div>
+                    <h2 class="text-base font-bold text-slate-800">Établissements & Codes d'Accès</h2>
+                    <p class="text-xs text-slate-500">Ajoutez des établissements, configurez les quotas/expirations et régénérez les codes.</p>
+                </div>
+                <button id="btn-open-create-school" class="px-4 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition-colors flex items-center gap-2 w-fit">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Nouvel établissement & Code</span>
+                </button>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Total Établissements</span>
+                        <i class="fa-solid fa-school text-slate-400"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-s-total">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Lycées & collèges enregistrés</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Actifs</span>
+                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-s-active">0</div>
+                    <div class="text-[11px] text-emerald-600 font-semibold mt-1">Accès opérationnel</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-red-700 uppercase tracking-wider">Bloqués / Suspendus</span>
+                        <i class="fa-solid fa-ban text-red-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-s-blocked">0</div>
+                    <div class="text-[11px] text-red-500 font-semibold mt-1">Abonnement ou conflit</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-purple-700 uppercase tracking-wider">Total Enseignants</span>
+                        <i class="fa-solid fa-chalkboard-user text-purple-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900" id="kpi-s-teachers">0</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Rattachés aux lycées</div>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 mb-6">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Wilaya</label>
+                        <select id="filter-s-wilaya" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Toutes les wilayas</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Statut</label>
+                        <select id="filter-s-status" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="all">Tous les statuts</option>
+                            <option value="active">Actifs uniquement</option>
+                            <option value="blocked">Bloqués uniquement</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Recherche</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input type="text" id="search-schools-input" placeholder="Lycée, commune, code..."
+                                class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Schools List Container -->
+            <div id="schools-container" class="space-y-4">
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                    <p>Chargement des établissements...</p>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal : Bloquer un Établissement avec motif -->
+    <div id="block-school-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 overflow-hidden">
+            <div class="p-6">
+                <div class="w-12 h-12 rounded-xl bg-red-100 text-red-600 flex items-center justify-center text-xl mb-4">
+                    <i class="fa-solid fa-school-circle-xmark"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900 mb-1">Bloquer l'établissement</h3>
+                <p class="text-xs text-slate-500 mb-4" id="modal-block-school-name"></p>
+
+                <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs mb-4">
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                    <strong>Conséquence :</strong> Tous les professeurs rattachés à cet établissement verront leur accès immédiatement suspendu jusqu'au déblocage.
+                </div>
+
+                <div class="mb-5">
+                    <label class="block text-xs font-bold text-slate-700 mb-1" for="school-block-reason">
+                        Motif de suspension <span class="font-normal text-slate-400">(visible par les profs lors de la connexion)</span>
+                    </label>
+                    <input type="text" id="school-block-reason" placeholder="Ex: Renouvellement d'abonnement requis, Conflit administratif..."
+                        value="Renouvellement d'abonnement requis"
+                        class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" id="modal-cancel-block-school-btn" class="w-1/2 py-2 rounded-lg border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors">
+                        Annuler
+                    </button>
+                    <button type="button" id="modal-confirm-block-school-btn" class="w-1/2 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                        <span>Confirmer le blocage</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal : Créer un nouvel établissement + Code d'accès -->
+    <div id="create-school-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full border border-slate-200 overflow-hidden my-8">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-school"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Créer un établissement & Code</h3>
+                            <p class="text-[11px] text-slate-500">Ajout manuel direct sans demande préalable</p>
+                        </div>
+                    </div>
+                    <button type="button" id="cs-close-btn" class="text-slate-400 hover:text-slate-600 p-1">
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+
+                <form id="create-school-form" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="cs-wilaya">Wilaya *</label>
+                            <select id="cs-wilaya" required class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+                                <option value="">Chargement...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="cs-commune">Commune *</label>
+                            <select id="cs-commune" required disabled class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+                                <option value="">Choisir wilaya d'abord...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1" for="cs-name">Nom de l'établissement *</label>
+                        <input type="text" id="cs-name" required placeholder="Ex: Lycée El Mokrani"
+                            class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1" for="cs-code">
+                            Code d'accès <span class="font-normal text-slate-400">(laisser vide pour auto-génération)</span>
+                        </label>
+                        <input type="text" id="cs-code" placeholder="Ex: MOK-2026-PROF"
+                            class="w-full px-3 py-2 font-mono uppercase text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="cs-max-uses">
+                                Limite d'inscriptions <span class="font-normal text-slate-400">(optionnel)</span>
+                            </label>
+                            <input type="number" id="cs-max-uses" min="1" placeholder="Illimité"
+                                class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="cs-expires-at">
+                                Date d'expiration <span class="font-normal text-slate-400">(optionnel)</span>
+                            </label>
+                            <input type="date" id="cs-expires-at"
+                                class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                    </div>
+
+                    <div id="cs-error" class="hidden p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg"></div>
+
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" id="cs-cancel-btn" class="w-1/2 py-2.5 rounded-lg border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors">
+                            Annuler
+                        </button>
+                        <button type="submit" id="cs-submit-btn" class="w-1/2 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-check"></i>
+                            <span>Créer & Générer</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal : Gestion avancée du Code d'Accès d'un établissement -->
+    <div id="manage-code-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full border border-slate-200 overflow-hidden my-8">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-key"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Gestion avancée du Code d'Accès</h3>
+                            <p class="text-xs text-purple-700 font-semibold" id="mc-school-name"></p>
+                        </div>
+                    </div>
+                    <button type="button" id="mc-close-btn" class="text-slate-400 hover:text-slate-600 p-1">
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+
+                <!-- Bloc A : Code actif actuel & modification de ses paramètres -->
+                <div id="mc-active-section" class="bg-slate-50 rounded-xl border border-slate-200 p-4 mb-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                        <div>
+                            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Code actif actuel</span>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span id="mc-current-code" class="text-lg font-extrabold font-mono text-purple-900 tracking-wider"></span>
+                                <button type="button" id="mc-copy-current-btn" class="text-xs text-purple-600 hover:text-purple-800 bg-white border border-purple-200 px-2 py-0.5 rounded font-bold">
+                                    <i class="fa-regular fa-copy mr-1"></i>Copier
+                                </button>
+                            </div>
+                        </div>
+                        <div class="text-xs text-slate-600">
+                            Utilisations : <strong id="mc-current-uses" class="text-slate-900">0</strong>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-2 border-t border-slate-200/70">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1" for="mc-edit-max-uses">Quota max (vide = illimité)</label>
+                            <input type="number" id="mc-edit-max-uses" min="1" placeholder="Illimité"
+                                class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1" for="mc-edit-expires-at">Expiration (vide = jamais)</label>
+                            <input type="date" id="mc-edit-expires-at"
+                                class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="mc-save-params-btn" class="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-colors">
+                                <i class="fa-solid fa-floppy-disk mr-1"></i>Enregistrer
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex items-center justify-between">
+                        <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="mc-edit-active" checked class="rounded border-slate-300 text-purple-600 focus:ring-purple-500">
+                            <span>Code actif (décochez pour désactiver sans régénérer)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Bloc B : Révoquer & Régénérer un nouveau code -->
+                <div class="bg-amber-50/70 rounded-xl border border-amber-200 p-4 mb-5">
+                    <h4 class="text-xs font-bold text-amber-900 mb-1 flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrows-rotate text-amber-600"></i>
+                        <span>Révoquer et génèrer un nouveau code</span>
+                    </h4>
+                    <p class="text-[11px] text-amber-800 mb-3">
+                        Utile si le code a fuité auprès des élèves ou doit être renouvelé. L'ancien code actif sera immédiatement désactivé.
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1" for="mc-regen-code">Nouveau code (optionnel)</label>
+                            <input type="text" id="mc-regen-code" placeholder="Auto (ex: LYC-2026-A4F)"
+                                class="w-full px-2.5 py-1.5 text-xs font-mono uppercase rounded-lg border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1" for="mc-regen-max-uses">Quota max (optionnel)</label>
+                            <input type="number" id="mc-regen-max-uses" min="1" placeholder="Illimité"
+                                class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1" for="mc-regen-expires-at">Expiration (optionnel)</label>
+                            <input type="date" id="mc-regen-expires-at"
+                                class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                    </div>
+                    <button type="button" id="mc-regen-btn" class="w-full py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-rotate"></i>
+                        <span>Révoquer l'ancien et générer le nouveau code</span>
+                    </button>
+                </div>
+
+                <!-- Bloc C : Historique des codes -->
+                <div>
+                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Historique des codes de cet établissement</h4>
+                    <div id="mc-history-list" class="max-h-44 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 text-xs">
+                        <div class="p-4 text-center text-slate-400">Chargement...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal : Support & Dépannage Professeur (Nom / Mutation Établissement) -->
+    <div id="edit-teacher-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full border border-slate-200 overflow-hidden my-8">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-user-gear"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Support & Dépannage Professeur</h3>
+                            <p class="text-xs text-slate-500" id="et-email"></p>
+                        </div>
+                    </div>
+                    <button type="button" id="et-close-btn" class="text-slate-400 hover:text-slate-600 p-1">
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+
+                <form id="edit-teacher-form" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1" for="et-full-name">Nom complet de l'enseignant *</label>
+                        <input type="text" id="et-full-name" required placeholder="Nom et prénom"
+                            class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5">Établissement actuel</span>
+                        <div class="font-bold text-slate-800" id="et-current-school"></div>
+                    </div>
+
+                    <div class="pt-1 border-t border-slate-100">
+                        <label class="block text-xs font-bold text-slate-700 mb-2">
+                            Changer d'établissement <span class="font-normal text-slate-400">(Mutation ou correction d'erreur)</span>
+                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2">
+                            <div>
+                                <select id="et-wilaya-filter" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="">Toutes wilayas</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <select id="et-school-select" class="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="">-- Conserver l'établissement actuel --</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <label id="et-clear-classes-wrap" class="hidden flex items-start gap-2.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 px-3 py-2.5 rounded-lg w-full mt-1">
+                            <input type="checkbox" id="et-clear-classes" checked disabled class="mt-0.5 rounded border-amber-300 text-amber-600 opacity-80 cursor-not-allowed">
+                            <span>
+                                <strong class="block">Mutation automatique activée :</strong>
+                                Ses anciennes classes et données actives de l'année en cours seront automatiquement réinitialisées pour son nouvel établissement (ses années précédentes restent archivées).
+                            </span>
+                        </label>
+                    </div>
+
+                    <div id="et-error" class="hidden p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg"></div>
+
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" id="et-cancel-btn" class="w-1/2 py-2.5 rounded-lg border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors">
+                            Annuler
+                        </button>
+                        <button type="submit" id="et-submit-btn" class="w-1/2 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Enregistrer</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal : Validation de la demande -->
+    <div id="approve-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 overflow-hidden">
+            <div class="p-6">
+                <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl mb-4">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900 mb-1">Valider la demande d'accès</h3>
+                <p class="text-xs text-slate-500 mb-4" id="modal-teacher-info"></p>
+
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-4 space-y-2">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-500">Établissement :</span>
+                        <span class="font-bold text-slate-800" id="modal-school-name"></span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-500">Matière :</span>
+                        <span class="font-bold text-slate-800" id="modal-subject"></span>
+                    </div>
+                </div>
+
+                <div class="mb-5">
+                    <label class="block text-xs font-bold text-slate-700 mb-1" for="custom-code-input">
+                        Code d'accès établissement <span class="font-normal text-slate-400">(laisser vide pour code automatique)</span>
+                    </label>
+                    <input type="text" id="custom-code-input" placeholder="Ex: LOT-2026-PROF"
+                        class="w-full px-3 py-2 font-mono uppercase text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" id="modal-cancel-btn" class="w-1/2 py-2 rounded-lg border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors">
+                        Annuler
+                    </button>
+                    <button type="button" id="modal-confirm-btn" class="w-1/2 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                        <span>Confirmer & Valider</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal : Succès et Partage du Code -->
+    <div id="success-share-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full border border-slate-200 overflow-hidden">
+            <div class="p-6">
+                <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl mb-4">
+                    🎉
+                </div>
+                <h3 class="text-lg font-bold text-slate-900 mb-1">Demande validée avec succès !</h3>
+                <p class="text-xs text-slate-500 mb-4">Voici le code généré et le message pré-rempli à envoyer au professeur :</p>
+
+                <div class="p-3.5 bg-purple-50 border border-purple-200 rounded-xl text-center mb-4">
+                    <span class="text-xs text-purple-700 font-semibold block mb-1">Code d'accès établissement :</span>
+                    <span class="text-2xl font-extrabold font-mono text-purple-900 tracking-wider" id="share-code-display"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Message pour le professeur (SMS / WhatsApp / Email) :</label>
+                    <textarea id="share-message-text" rows="5" readonly
+                        class="w-full p-3 text-xs bg-slate-50 rounded-lg border border-slate-200 text-slate-700 focus:outline-none select-all"></textarea>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button type="button" id="copy-msg-btn" class="w-full sm:w-1/2 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>Copier le message</span>
+                    </button>
+                    <a id="share-wa-btn" href="#" target="_blank" class="w-full sm:w-1/2 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 text-center">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                        <span>Ouvrir WhatsApp</span>
+                    </a>
+                </div>
+
+                <div class="mt-3 text-center">
+                    <button type="button" id="share-modal-close" class="text-xs text-slate-500 hover:underline">Fermer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Logic -->
+    <script type="module">
+        import { supabase } from './src/ui/supabase-client.js';
+        import { escapeHtml, escapeJsArg } from './src/ui/sanitize.js';
+
+        const ADMIN_EMAIL = 'oudjenaz31@gmail.com';
+        let allRequests = [];
+        let allTeachers = [];
+        let allSchools = [];
+        let currentFilter = 'pending';
+        let activeSection = 'requests'; // 'requests', 'teachers', or 'schools'
+        let activeRequestId = null;
+        let activeRequestObj = null;
+        let pendingBlockSchoolId = null;
+        let pendingBlockSchoolName = null;
+
+        // 1. Contrôle d'accès strict
+        async function checkAdminAuth() {
+            const { data: { session }, error } = await supabase.auth.getSession();
+            if (error || !session || !session.user) {
+                window.location.href = '/login.html';
+                return null;
+            }
+
+            if (session.user.email !== ADMIN_EMAIL) {
+                alert("Accès refusé : ce portail est strictement réservé à l'administrateur.");
+                window.location.href = '/index.html';
+                return null;
+            }
+
+            return session.user;
+        }
+
+        const user = await checkAdminAuth();
+        if (!user) throw new Error('Unauthorized');
+
+        // 2. Navigation entre sections
+        const navBtnRequests = document.getElementById('nav-btn-requests');
+        const navBtnTeachers = document.getElementById('nav-btn-teachers');
+        const navBtnSchools = document.getElementById('nav-btn-schools');
+        const sectionRequests = document.getElementById('section-requests');
+        const sectionTeachers = document.getElementById('section-teachers');
+        const sectionSchools = document.getElementById('section-schools');
+        const badgeNavPending = document.getElementById('badge-nav-pending');
+        const badgeNavTeachersTotal = document.getElementById('badge-nav-teachers-total');
+        const badgeNavSchoolsTotal = document.getElementById('badge-nav-schools-total');
+
+        function switchSection(section) {
+            activeSection = section;
+
+            // Reset tous les boutons d'onglets
+            [navBtnRequests, navBtnTeachers, navBtnSchools].forEach(btn => {
+                btn.className = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-white text-slate-600 hover:text-slate-900 border border-slate-200 transition-all flex items-center gap-2';
+            });
+            sectionRequests.classList.add('hidden');
+            sectionTeachers.classList.add('hidden');
+            sectionSchools.classList.add('hidden');
+
+            if (section === 'requests') {
+                navBtnRequests.className = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-purple-600 text-white shadow-xs transition-all flex items-center gap-2';
+                sectionRequests.classList.remove('hidden');
+            } else if (section === 'teachers') {
+                navBtnTeachers.className = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-purple-600 text-white shadow-xs transition-all flex items-center gap-2';
+                sectionTeachers.classList.remove('hidden');
+                if (allTeachers.length === 0) loadTeachers();
+            } else if (section === 'schools') {
+                navBtnSchools.className = 'px-4 py-2 rounded-lg font-bold text-xs sm:text-sm bg-purple-600 text-white shadow-xs transition-all flex items-center gap-2';
+                sectionSchools.classList.remove('hidden');
+                if (allSchools.length === 0) loadSchools();
+            }
+        }
+
+        navBtnRequests.addEventListener('click', () => switchSection('requests'));
+        navBtnTeachers.addEventListener('click', () => switchSection('teachers'));
+        navBtnSchools.addEventListener('click', () => switchSection('schools'));
+
+        // 3. Demandes d'accès DOM
+        const requestsContainer = document.getElementById('requests-container');
+        const kpiPending = document.getElementById('kpi-pending');
+        const kpiApproved = document.getElementById('kpi-approved');
+        const kpiRejected = document.getElementById('kpi-rejected');
+        const kpiTotal = document.getElementById('kpi-total');
+        const tabCountPending = document.getElementById('tab-count-pending');
+        const searchInput = document.getElementById('search-input');
+        const filterTabs = document.querySelectorAll('.filter-tab');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        // Modals
+        const approveModal = document.getElementById('approve-modal');
+        const modalTeacherInfo = document.getElementById('modal-teacher-info');
+        const modalSchoolName = document.getElementById('modal-school-name');
+        const modalSubject = document.getElementById('modal-subject');
+        const customCodeInput = document.getElementById('custom-code-input');
+        const modalCancelBtn = document.getElementById('modal-cancel-btn');
+        const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+
+        const successShareModal = document.getElementById('success-share-modal');
+        const shareCodeDisplay = document.getElementById('share-code-display');
+        const shareMessageText = document.getElementById('share-message-text');
+        const copyMsgBtn = document.getElementById('copy-msg-btn');
+        const shareWaBtn = document.getElementById('share-wa-btn');
+        const shareModalClose = document.getElementById('share-modal-close');
+
+        // 4. Enseignants DOM
+        const teachersContainer = document.getElementById('teachers-container');
+        const kpiTTotal = document.getElementById('kpi-t-total');
+        const kpiTActive = document.getElementById('kpi-t-active');
+        const kpiTBlocked = document.getElementById('kpi-t-blocked');
+        const kpiTSchools = document.getElementById('kpi-t-schools');
+        const filterTWilaya = document.getElementById('filter-t-wilaya');
+        const filterTCity = document.getElementById('filter-t-city');
+        const filterTSchool = document.getElementById('filter-t-school');
+        const filterTStatus = document.getElementById('filter-t-status');
+        const searchTeachersInput = document.getElementById('search-teachers-input');
+
+        // 5. Établissements DOM
+        const schoolsContainer = document.getElementById('schools-container');
+        const kpiSTotal = document.getElementById('kpi-s-total');
+        const kpiSActive = document.getElementById('kpi-s-active');
+        const kpiSBlocked = document.getElementById('kpi-s-blocked');
+        const kpiSTeachers = document.getElementById('kpi-s-teachers');
+        const filterSWilaya = document.getElementById('filter-s-wilaya');
+        const filterSStatus = document.getElementById('filter-s-status');
+        const searchSchoolsInput = document.getElementById('search-schools-input');
+
+        const blockSchoolModal = document.getElementById('block-school-modal');
+        const modalBlockSchoolName = document.getElementById('modal-block-school-name');
+        const schoolBlockReason = document.getElementById('school-block-reason');
+        const modalCancelBlockSchoolBtn = document.getElementById('modal-cancel-block-school-btn');
+        const modalConfirmBlockSchoolBtn = document.getElementById('modal-confirm-block-school-btn');
+
+        // 6. Création manuelle d'établissement & Gestion des codes DOM
+        const btnOpenCreateSchool = document.getElementById('btn-open-create-school');
+        const createSchoolModal = document.getElementById('create-school-modal');
+        const createSchoolForm = document.getElementById('create-school-form');
+        const csCloseBtn = document.getElementById('cs-close-btn');
+        const csCancelBtn = document.getElementById('cs-cancel-btn');
+        const csWilaya = document.getElementById('cs-wilaya');
+        const csCommune = document.getElementById('cs-commune');
+        const csName = document.getElementById('cs-name');
+        const csCode = document.getElementById('cs-code');
+        const csMaxUses = document.getElementById('cs-max-uses');
+        const csExpiresAt = document.getElementById('cs-expires-at');
+        const csError = document.getElementById('cs-error');
+        const csSubmitBtn = document.getElementById('cs-submit-btn');
+
+        const manageCodeModal = document.getElementById('manage-code-modal');
+        const mcCloseBtn = document.getElementById('mc-close-btn');
+        const mcSchoolName = document.getElementById('mc-school-name');
+        const mcActiveSection = document.getElementById('mc-active-section');
+        const mcCurrentCode = document.getElementById('mc-current-code');
+        const mcCopyCurrentBtn = document.getElementById('mc-copy-current-btn');
+        const mcCurrentUses = document.getElementById('mc-current-uses');
+        const mcEditMaxUses = document.getElementById('mc-edit-max-uses');
+        const mcEditExpiresAt = document.getElementById('mc-edit-expires-at');
+        const mcEditActive = document.getElementById('mc-edit-active');
+        const mcSaveParamsBtn = document.getElementById('mc-save-params-btn');
+        const mcRegenCode = document.getElementById('mc-regen-code');
+        const mcRegenMaxUses = document.getElementById('mc-regen-max-uses');
+        const mcRegenExpiresAt = document.getElementById('mc-regen-expires-at');
+        const mcRegenBtn = document.getElementById('mc-regen-btn');
+        const mcHistoryList = document.getElementById('mc-history-list');
+
+        let activeManageSchoolId = null;
+        let activeManageCodeId = null;
+        let wilayasLoadedForModal = false;
+        let activeEditTeacherId = null;
+
+        // Références modale support enseignant (#edit-teacher-modal)
+        const editTeacherModal = document.getElementById('edit-teacher-modal');
+        const etEmail = document.getElementById('et-email');
+        const etCloseBtn = document.getElementById('et-close-btn');
+        const etCancelBtn = document.getElementById('et-cancel-btn');
+        const editTeacherForm = document.getElementById('edit-teacher-form');
+        const etFullName = document.getElementById('et-full-name');
+        const etCurrentSchool = document.getElementById('et-current-school');
+        const etWilayaFilter = document.getElementById('et-wilaya-filter');
+        const etSchoolSelect = document.getElementById('et-school-select');
+        const etClearClassesWrap = document.getElementById('et-clear-classes-wrap');
+        const etClearClasses = document.getElementById('et-clear-classes');
+        const etError = document.getElementById('et-error');
+        const etSubmitBtn = document.getElementById('et-submit-btn');
+
+        // Helpers formatage
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('fr-FR', {
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        function getWhatsAppUrl(phone, message = '') {
+            if (!phone) return '#';
+            const clean = phone.replace(/\D/g, '');
+            const intlPhone = clean.startsWith('0') ? '213' + clean.substring(1) : clean;
+            return `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
+        }
+
+        // ==============================================================
+        // CHARGEMENT DES DEMANDES D'ACCÈS
+        // ==============================================================
+        async function loadRequests() {
+            try {
+                const { data, error } = await supabase
+                    .from('access_requests')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+                allRequests = data || [];
+                updateRequestsKPIs();
+                renderRequests();
+            } catch (err) {
+                console.error(err);
+                requestsContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        function updateRequestsKPIs() {
+            const pending = allRequests.filter(r => r.status === 'pending').length;
+            const approved = allRequests.filter(r => r.status === 'approved').length;
+            const rejected = allRequests.filter(r => r.status === 'rejected').length;
+            const connected = allRequests.filter(r => r.status === 'approved' && r.first_login_at).length;
+
+            kpiPending.textContent = pending;
+            kpiApproved.textContent = approved;
+            const kpiApprovedSub = document.getElementById('kpi-approved-sub');
+            if (kpiApprovedSub) kpiApprovedSub.textContent = `${connected} déjà connecté(s)`;
+            kpiRejected.textContent = rejected;
+            kpiTotal.textContent = allRequests.length;
+            tabCountPending.textContent = pending;
+
+            if (pending > 0) {
+                badgeNavPending.textContent = pending;
+                badgeNavPending.classList.remove('hidden');
+            } else {
+                badgeNavPending.classList.add('hidden');
+            }
+        }
+
+        function renderRequests() {
+            const query = searchInput.value.trim().toLowerCase();
+
+            const filtered = allRequests.filter(r => {
+                if (currentFilter !== 'all' && r.status !== currentFilter) return false;
+                if (query) {
+                    const haystack = `${r.full_name} ${r.email} ${r.phone} ${r.school_name} ${r.city} ${r.wilaya} ${r.subject}`.toLowerCase();
+                    if (!haystack.includes(query)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                requestsContainer.innerHTML = `
+                    <div class="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-400">
+                        <i class="fa-solid fa-folder-open text-3xl mb-2 text-slate-300"></i>
+                        <p class="text-sm font-semibold">Aucune demande trouvée</p>
+                    </div>
+                `;
+                return;
+            }
+
+            requestsContainer.innerHTML = filtered.map(req => {
+                const isPending = req.status === 'pending';
+                const isApproved = req.status === 'approved';
+                const isRejected = req.status === 'rejected';
+
+                let badgeHtml = '';
+                if (isPending) badgeHtml = '<span class="badge-pending text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-regular fa-clock mr-1"></i>En attente</span>';
+                if (isApproved) badgeHtml = '<span class="badge-approved text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-check mr-1"></i>Validée</span>';
+                if (isRejected) badgeHtml = '<span class="badge-rejected text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-xmark mr-1"></i>Rejetée</span>';
+
+                const schoolTypeBadge = req.school_id 
+                    ? '<span class="bg-blue-50 text-blue-700 text-[11px] font-bold px-2 py-0.5 rounded border border-blue-200"><i class="fa-solid fa-school mr-1"></i>Établissement existant</span>'
+                    : '<span class="bg-amber-50 text-amber-700 text-[11px] font-bold px-2 py-0.5 rounded border border-amber-200"><i class="fa-solid fa-plus mr-1"></i>Nouvel établissement</span>';
+
+                return `
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 transition-all hover:border-slate-300">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-2">
+                                ${badgeHtml}
+                                ${schoolTypeBadge}
+                                <span class="text-xs text-slate-400">${escapeHtml(formatDate(req.created_at))}</span>
+                            </div>
+                            
+                            ${isPending ? `
+                                <div class="flex items-center gap-2">
+                                    <button onclick="window.rejectRequest(${escapeJsArg(req.id)})" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
+                                        <i class="fa-solid fa-xmark mr-1"></i>Rejeter
+                                    </button>
+                                    <button onclick="window.openApproveModal(${escapeJsArg(req.id)})" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-xs">
+                                        <i class="fa-solid fa-check mr-1"></i>Valider l'accès
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Enseignant</span>
+                                <div class="font-bold text-slate-900 text-sm">${escapeHtml(req.full_name)}</div>
+                                <div class="text-xs text-purple-700 font-semibold mt-0.5">${escapeHtml(req.subject || 'Matière non précisée')}</div>
+                            </div>
+
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Coordonnées</span>
+                                <div class="flex items-center gap-2 text-xs text-slate-700 mb-1">
+                                    <i class="fa-solid fa-phone text-slate-400 w-3"></i>
+                                    <a href="tel:${escapeHtml(req.phone || '')}" class="font-bold text-blue-600 hover:underline">${escapeHtml(req.phone || 'Non renseigné')}</a>
+                                    ${req.phone ? `
+                                        <a href="${escapeHtml(getWhatsAppUrl(req.phone, 'Bonjour M./Mme ' + req.full_name))}" target="_blank" class="text-emerald-600 hover:text-emerald-700 ml-1" title="WhatsApp">
+                                            <i class="fa-brands fa-whatsapp text-sm"></i>
+                                        </a>
+                                    ` : ''}
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-slate-600">
+                                    <i class="fa-solid fa-envelope text-slate-400 w-3"></i>
+                                    <a href="mailto:${escapeHtml(req.email || '')}" class="hover:underline truncate">${escapeHtml(req.email)}</a>
+                                </div>
+                            </div>
+
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Établissement</span>
+                                <div class="font-bold text-slate-800 text-xs">${escapeHtml(req.school_name)}</div>
+                                <div class="text-xs text-slate-500 mt-0.5">
+                                    <i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(req.city || '')} (${escapeHtml(req.wilaya || '')})
+                                </div>
+                            </div>
+                        </div>
+
+                        ${isApproved ? `
+                            <div class="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                                <span class="text-slate-500 font-medium flex items-center gap-1.5">
+                                    <i class="fa-solid fa-user-check text-purple-600"></i>
+                                    <span>Activité du professeur :</span>
+                                </span>
+                                ${req.first_login_at ? `
+                                    <span class="bg-emerald-50 text-emerald-800 font-bold px-2.5 py-1 rounded-md border border-emerald-200 inline-flex items-center gap-1.5 w-fit">
+                                        <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                                        <span>Première connexion : <strong>${escapeHtml(formatDate(req.first_login_at))}</strong></span>
+                                    </span>
+                                ` : `
+                                    <span class="bg-amber-50 text-amber-800 font-semibold px-2.5 py-1 rounded-md border border-amber-200 inline-flex items-center gap-1.5 w-fit">
+                                        <i class="fa-regular fa-clock text-amber-600"></i>
+                                        <span>Pas encore connecté (code en attente d'utilisation)</span>
+                                    </span>
+                                `}
+                            </div>
+                        ` : ''}
+
+                        ${req.message ? `
+                            <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg italic">
+                                <span class="font-bold not-italic text-slate-700">Message :</span> "${escapeHtml(req.message)}"
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==============================================================
+        // CHARGEMENT & GESTION DES COMPTES ENSEIGNANTS
+        // ==============================================================
+        async function loadTeachers() {
+            teachersContainer.innerHTML = `
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                    <p>Chargement des enseignants...</p>
+                </div>
+            `;
+
+            try {
+                const { data, error } = await supabase.rpc('admin_get_teachers');
+                if (error) throw error;
+
+                allTeachers = data || [];
+                populateTeacherFilterDropdowns();
+                updateTeachersKPIs();
+                renderTeachers();
+            } catch (err) {
+                console.error(err);
+                teachersContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        function populateTeacherFilterDropdowns() {
+            const wilayas = Array.from(new Set(allTeachers.map(t => t.wilaya).filter(Boolean))).sort();
+            const cities = Array.from(new Set(allTeachers.map(t => t.city).filter(Boolean))).sort();
+            const schools = Array.from(new Set(allTeachers.map(t => t.school_name).filter(Boolean))).sort();
+
+            filterTWilaya.innerHTML = '<option value="">Toutes les wilayas</option>' + wilayas.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
+            filterTCity.innerHTML = '<option value="">Toutes les communes</option>' + cities.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            filterTSchool.innerHTML = '<option value="">Tous les établissements</option>' + schools.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        }
+
+        function updateTeachersKPIs() {
+            const total = allTeachers.length;
+            const blocked = allTeachers.filter(t => t.is_blocked).length;
+            const active = total - blocked;
+            const schoolsCount = new Set(allTeachers.map(t => t.school_id).filter(Boolean)).size;
+
+            kpiTTotal.textContent = total;
+            kpiTActive.textContent = active;
+            kpiTBlocked.textContent = blocked;
+            kpiTSchools.textContent = schoolsCount;
+            badgeNavTeachersTotal.textContent = total;
+        }
+
+        function renderTeachers() {
+            const query = searchTeachersInput.value.trim().toLowerCase();
+            const selectedWilaya = filterTWilaya.value;
+            const selectedCity = filterTCity.value;
+            const selectedSchool = filterTSchool.value;
+            const selectedStatus = filterTStatus.value;
+
+            const filtered = allTeachers.filter(t => {
+                if (selectedWilaya && t.wilaya !== selectedWilaya) return false;
+                if (selectedCity && t.city !== selectedCity) return false;
+                if (selectedSchool && t.school_name !== selectedSchool) return false;
+                if (selectedStatus === 'active' && t.is_blocked) return false;
+                if (selectedStatus === 'blocked' && !t.is_blocked) return false;
+
+                if (query) {
+                    const haystack = `${t.full_name} ${t.email} ${t.school_name} ${t.city} ${t.wilaya}`.toLowerCase();
+                    if (!haystack.includes(query)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                teachersContainer.innerHTML = `
+                    <div class="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-400">
+                        <i class="fa-solid fa-user-slash text-3xl mb-2 text-slate-300"></i>
+                        <p class="text-sm font-semibold">Aucun enseignant trouvé</p>
+                        <p class="text-xs text-slate-400 mt-1">Modifiez vos filtres de recherche.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            teachersContainer.innerHTML = filtered.map(t => {
+                const isBlocked = t.is_blocked;
+                const isAdmin = t.email === ADMIN_EMAIL;
+                const displayName = t.full_name || 'Enseignant';
+                const initialChar = (t.full_name || t.email || '?').charAt(0).toUpperCase();
+
+                return `
+                    <div class="bg-white rounded-xl border ${isBlocked ? 'border-red-200 bg-red-50/20' : 'border-slate-200'} shadow-xs p-5 transition-all">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full ${isBlocked ? 'bg-red-100 text-red-600' : 'bg-purple-100 text-purple-700'} font-bold flex items-center justify-center text-sm shrink-0">
+                                    ${escapeHtml(initialChar)}
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-slate-900 text-sm">${escapeHtml(displayName)}</span>
+                                        ${isAdmin ? '<span class="bg-purple-100 text-purple-700 text-[10px] font-bold px-1.5 py-0.5 rounded">Super-Admin</span>' : ''}
+                                        ${isBlocked ? '<span class="badge-blocked text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-lock mr-1"></i>Bloqué</span>' : '<span class="badge-active text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-circle-check mr-1"></i>Actif</span>'}
+                                    </div>
+                                    <div class="text-xs text-slate-500">${escapeHtml(t.email)}</div>
+                                </div>
+                            </div>
+
+                            <!-- Actions Support & Modération -->
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button onclick="window.openEditTeacherModal(${escapeJsArg(t.user_id)})" class="px-3 py-1.5 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-bold transition-colors" title="Modifier le nom ou muter d'établissement">
+                                    <i class="fa-solid fa-user-pen mr-1"></i>Éditer / Mutation
+                                </button>
+                                <button id="btn-reset-pwd-${escapeHtml(t.user_id)}" onclick="window.sendTeacherPasswordReset(${escapeJsArg(t.user_id)})" class="px-3 py-1.5 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-bold transition-colors" title="Envoyer un e-mail de réinitialisation de mot de passe">
+                                    <i class="fa-solid fa-key mr-1"></i>Reset MDP
+                                </button>
+                                ${!isAdmin ? `
+                                    ${isBlocked ? `
+                                        <button onclick="window.toggleUserBlock(${escapeJsArg(t.user_id)}, false)" class="px-3 py-1.5 rounded-lg border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors">
+                                            <i class="fa-solid fa-unlock mr-1"></i>Débloquer
+                                        </button>
+                                    ` : `
+                                        <button onclick="window.toggleUserBlock(${escapeJsArg(t.user_id)}, true)" class="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 text-xs font-bold transition-colors">
+                                            <i class="fa-solid fa-ban mr-1"></i>Bloquer
+                                        </button>
+                                    `}
+                                    <button onclick="window.deleteTeacher(${escapeJsArg(t.user_id)}, ${escapeJsArg(t.full_name || t.email)})" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition-colors">
+                                        <i class="fa-solid fa-trash-can mr-1"></i>Supprimer
+                                    </button>
+                                ` : '<span class="text-xs text-slate-400 italic ml-1">Compte principal protégé</span>'}
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Établissement</span>
+                                <div class="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                    <span>${escapeHtml(t.school_name)}</span>
+                                    ${t.school_is_blocked ? '<span class="bg-red-50 text-red-700 text-[10px] font-bold px-1.5 py-0.5 rounded border border-red-200"><i class="fa-solid fa-school-circle-xmark mr-1"></i>Lycée bloqué</span>' : ''}
+                                </div>
+                                <div class="text-slate-500 text-[11px] mt-0.5">${escapeHtml(t.city || '')} (${escapeHtml(t.wilaya || '')})</div>
+                            </div>
+
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Activité</span>
+                                <div class="text-slate-700 font-semibold">
+                                    <i class="fa-solid fa-users-rectangle text-purple-600 mr-1"></i>${escapeHtml(t.classes_count)} classe(s) assignée(s)
+                                </div>
+                                <div class="text-slate-500 text-[11px] mt-0.5">Inscrit le ${escapeHtml(formatDate(t.created_at))}</div>
+                            </div>
+
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Dernière connexion</span>
+                                <div class="text-slate-700 font-medium">
+                                    ${t.last_sign_in_at ? escapeHtml(formatDate(t.last_sign_in_at)) : '<span class="text-slate-400 italic">Jamais connecté</span>'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Écouteurs filtres enseignants
+        [filterTWilaya, filterTCity, filterTSchool, filterTStatus].forEach(select => {
+            select.addEventListener('change', renderTeachers);
+        });
+        searchTeachersInput.addEventListener('input', renderTeachers);
+
+        // ==========================================
+        // OUTILS DE SUPPORT PROFESSEUR (DÉPANNAGE)
+        // ==========================================
+        function populateEditTeacherSchools(selectedWilaya, selectedSchoolId = '') {
+            etSchoolSelect.innerHTML = '';
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.textContent = '-- Aucun / Conserver actuel --';
+            etSchoolSelect.appendChild(emptyOpt);
+
+            const filtered = allSchools
+                .filter(s => !selectedWilaya || s.wilaya_name === selectedWilaya)
+                .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr'));
+
+            filtered.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.school_id;
+                opt.textContent = `${s.name} (${s.commune_name || 'N/A'} - ${s.wilaya_name || 'N/A'})`;
+                etSchoolSelect.appendChild(opt);
+            });
+
+            if (selectedSchoolId && filtered.some(s => s.school_id === selectedSchoolId)) {
+                etSchoolSelect.value = selectedSchoolId;
+            } else {
+                etSchoolSelect.value = '';
+            }
+            updateClearClassesVisibility();
+        }
+
+        function updateClearClassesVisibility() {
+            const teacher = allTeachers.find(t => t.user_id === activeEditTeacherId);
+            const currentSchoolId = teacher?.school_id || '';
+            const chosenSchoolId = etSchoolSelect.value || '';
+            const isChangingSchool = Boolean(currentSchoolId && chosenSchoolId && chosenSchoolId !== currentSchoolId);
+
+            if (isChangingSchool) {
+                etClearClasses.checked = true;
+                etClearClassesWrap.classList.remove('hidden');
+            } else {
+                etClearClassesWrap.classList.add('hidden');
+                etClearClasses.checked = false;
+            }
+        }
+
+        function closeEditTeacherModal() {
+            editTeacherModal.classList.add('hidden');
+            activeEditTeacherId = null;
+            etError.classList.add('hidden');
+        }
+
+        etCloseBtn.addEventListener('click', closeEditTeacherModal);
+        etCancelBtn.addEventListener('click', closeEditTeacherModal);
+        etWilayaFilter.addEventListener('change', () => {
+            const teacher = allTeachers.find(t => t.user_id === activeEditTeacherId);
+            populateEditTeacherSchools(etWilayaFilter.value, teacher?.school_id || '');
+        });
+        etSchoolSelect.addEventListener('change', updateClearClassesVisibility);
+
+        window.openEditTeacherModal = async (userId) => {
+            const teacher = allTeachers.find(t => t.user_id === userId);
+            if (!teacher) return;
+
+            if (allSchools.length === 0) {
+                await loadSchools();
+            }
+
+            activeEditTeacherId = userId;
+            etEmail.textContent = teacher.email || '';
+            etFullName.value = teacher.full_name || '';
+            etCurrentSchool.textContent = teacher.school_name
+                ? `${teacher.school_name} (${teacher.city || 'N/A'} - ${teacher.wilaya || 'N/A'})`
+                : 'Non rattaché à un établissement';
+            etError.classList.add('hidden');
+            etClearClasses.checked = false;
+
+            const wilayas = [...new Set(allSchools.map(s => s.wilaya_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+            etWilayaFilter.innerHTML = '';
+            const allOpt = document.createElement('option');
+            allOpt.value = '';
+            allOpt.textContent = 'Toutes les wilayas';
+            etWilayaFilter.appendChild(allOpt);
+            wilayas.forEach(w => {
+                const opt = document.createElement('option');
+                opt.value = w;
+                opt.textContent = w;
+                etWilayaFilter.appendChild(opt);
+            });
+
+            if (teacher.wilaya && wilayas.includes(teacher.wilaya)) {
+                etWilayaFilter.value = teacher.wilaya;
+            } else {
+                etWilayaFilter.value = '';
+            }
+
+            populateEditTeacherSchools(etWilayaFilter.value, teacher.school_id || '');
+            editTeacherModal.classList.remove('hidden');
+        };
+
+        editTeacherForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!activeEditTeacherId) return;
+
+            const teacher = allTeachers.find(t => t.user_id === activeEditTeacherId);
+            if (!teacher) return;
+
+            const fullName = etFullName.value.trim();
+            if (!fullName) {
+                etError.textContent = 'Le nom complet est obligatoire.';
+                etError.classList.remove('hidden');
+                return;
+            }
+
+            const chosenSchoolId = etSchoolSelect.value || teacher.school_id || null;
+            const newSchool = chosenSchoolId ? allSchools.find(s => s.school_id === chosenSchoolId) : null;
+            const isChangingSchool = Boolean(teacher.school_id && etSchoolSelect.value && etSchoolSelect.value !== teacher.school_id);
+            const clearClasses = isChangingSchool;
+
+            etError.classList.add('hidden');
+            etSubmitBtn.disabled = true;
+            const originalHtml = etSubmitBtn.innerHTML;
+            etSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Enregistrement...';
+
+            try {
+                const { error } = await supabase.rpc('admin_update_teacher_support', {
+                    p_user_id: activeEditTeacherId,
+                    p_full_name: fullName,
+                    p_new_school_id: chosenSchoolId,
+                    p_wilaya: newSchool ? newSchool.wilaya_name : (teacher.wilaya || null),
+                    p_city: newSchool ? newSchool.commune_name : (teacher.city || null),
+                    p_clear_classes: clearClasses
+                });
+                if (error) throw error;
+
+                closeEditTeacherModal();
+                await Promise.all([loadTeachers(), loadSchools()]);
+                alert(
+                    isChangingSchool
+                        ? '✅ Enseignant muté avec succès.\nSes anciennes classes et données de l\'année en cours ont été réinitialisées. Demandez-lui de se déconnecter puis se reconnecter.'
+                        : '✅ Fiche enseignant mise à jour avec succès.'
+                );
+            } catch (err) {
+                console.error(err);
+                etError.textContent = err.message || 'Erreur lors de la mise à jour de l\'enseignant.';
+                etError.classList.remove('hidden');
+            } finally {
+                etSubmitBtn.disabled = false;
+                etSubmitBtn.innerHTML = originalHtml;
+            }
+        });
+
+        window.sendTeacherPasswordReset = async (userId) => {
+            const teacher = allTeachers.find(t => t.user_id === userId);
+            if (!teacher || !teacher.email) return;
+
+            if (!confirm(`Envoyer un e-mail de réinitialisation de mot de passe à :\n${teacher.full_name || 'Enseignant'} (${teacher.email}) ?`)) {
+                return;
+            }
+
+            const btn = document.getElementById(`btn-reset-pwd-${userId}`);
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Envoi...';
+            }
+
+            try {
+                const { error } = await supabase.auth.resetPasswordForEmail(teacher.email, {
+                    redirectTo: `${window.location.origin}/reset-password.html`
+                });
+                if (error) throw error;
+                alert(`✅ E-mail de réinitialisation envoyé à ${teacher.email}.`);
+            } catch (err) {
+                console.error(err);
+                alert(`❌ Impossible d'envoyer l'e-mail : ${err.message || 'Erreur inconnue'}`);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            }
+        };
+
+        // Actions Bloquer / Débloquer
+        window.toggleUserBlock = async (userId, shouldBlock) => {
+            const actionText = shouldBlock ? 'bloquer' : 'débloquer';
+            if (!confirm(`Confirmez-vous vouloir ${actionText} cet enseignant ?`)) return;
+
+            try {
+                const { error } = await supabase.rpc('admin_toggle_user_block', {
+                    p_user_id: userId,
+                    p_blocked: shouldBlock
+                });
+                if (error) throw error;
+                await loadTeachers();
+            } catch (err) {
+                alert(`Erreur : ${err.message}`);
+            }
+        };
+
+        // Action Supprimer
+        window.deleteTeacher = async (userId, teacherName) => {
+            if (!confirm(`⚠️ ATTENTION : Êtes-vous sûr de vouloir supprimer définitivement le compte de ${teacherName} ?\n\nCette action supprimera ses accès et ses devoirs associés.`)) {
+                return;
+            }
+
+            try {
+                const { error } = await supabase.rpc('admin_delete_user', {
+                    p_user_id: userId
+                });
+                if (error) throw error;
+                await loadTeachers();
+            } catch (err) {
+                alert(`Erreur lors de la suppression : ${err.message}`);
+            }
+        };
+
+        // Écouteurs filtres tickets
+        filterTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                filterTabs.forEach(t => t.className = 'filter-tab px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors');
+                tab.className = 'filter-tab px-3.5 py-1.5 rounded-md text-xs font-bold transition-colors bg-white text-slate-900 shadow-xs';
+                currentFilter = tab.dataset.status;
+                renderRequests();
+            });
+        });
+
+        searchInput.addEventListener('input', renderRequests);
+        refreshBtn.addEventListener('click', () => {
+            if (activeSection === 'requests') loadRequests();
+            else if (activeSection === 'teachers') loadTeachers();
+            else if (activeSection === 'schools') loadSchools();
+        });
+
+        logoutBtn.addEventListener('click', async () => {
+            await supabase.auth.signOut();
+            window.location.href = '/login.html';
+        });
+
+        // Modals Tickets
+        window.openApproveModal = (requestId) => {
+            const req = allRequests.find(r => r.id === requestId);
+            if (!req) return;
+            activeRequestId = requestId;
+            activeRequestObj = req;
+            modalTeacherInfo.textContent = `${req.full_name} (${req.phone || req.email})`;
+            modalSchoolName.textContent = req.school_name;
+            modalSubject.textContent = req.subject || 'Non spécifiée';
+            customCodeInput.value = '';
+            approveModal.classList.remove('hidden');
+        };
+
+        modalCancelBtn.addEventListener('click', () => {
+            approveModal.classList.add('hidden');
+            activeRequestId = null;
+            activeRequestObj = null;
+        });
+
+        modalConfirmBtn.addEventListener('click', async () => {
+            if (!activeRequestId) return;
+            modalConfirmBtn.disabled = true;
+            modalConfirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Validation...';
+
+            const customCode = customCodeInput.value.trim().toUpperCase() || null;
+
+            try {
+                const { data, error } = await supabase.rpc('approve_access_request', {
+                    p_request_id: activeRequestId,
+                    p_custom_code: customCode
+                });
+                if (error) throw error;
+
+                approveModal.classList.add('hidden');
+                const res = data && data.length > 0 ? data[0] : null;
+                const assignedCode = res ? res.code : (customCode || 'CODE_ATTRIBUE');
+
+                const teacherName = activeRequestObj.full_name;
+                const schoolName = activeRequestObj.school_name;
+                const message = `Bonjour M./Mme ${teacherName},\nVotre demande d'accès à simpleNotes pour le ${schoolName} a été validée avec succès !\n\nVotre code d'accès établissement est : ${assignedCode}\n\nRendez-vous sur l'application, cliquez sur "Créer un compte", puis entrez ce code pour finaliser votre inscription.\nVous pouvez aussi le partager avec vos collègues du même lycée.\nBonne utilisation !`;
+
+                shareCodeDisplay.textContent = assignedCode;
+                shareMessageText.value = message;
+                shareWaBtn.href = getWhatsAppUrl(activeRequestObj.phone, message);
+                successShareModal.classList.remove('hidden');
+
+                await loadRequests();
+            } catch (err) {
+                alert(`Erreur lors de la validation : ${err.message}`);
+            } finally {
+                modalConfirmBtn.disabled = false;
+                modalConfirmBtn.innerHTML = '<span>Confirmer & Valider</span>';
+            }
+        });
+
+        window.rejectRequest = async (requestId) => {
+            const req = allRequests.find(r => r.id === requestId);
+            if (!req) return;
+            if (!confirm(`Rejeter la demande de ${req.full_name} (${req.school_name}) ?`)) return;
+
+            try {
+                const { error } = await supabase.rpc('reject_access_request', { p_request_id: requestId });
+                if (error) throw error;
+                await loadRequests();
+            } catch (err) {
+                alert(`Erreur : ${err.message}`);
+            }
+        };
+
+        copyMsgBtn.addEventListener('click', () => {
+            shareMessageText.select();
+            navigator.clipboard.writeText(shareMessageText.value);
+            copyMsgBtn.innerHTML = '<i class="fa-solid fa-check text-green-400"></i><span>Copié !</span>';
+            setTimeout(() => {
+                copyMsgBtn.innerHTML = '<i class="fa-regular fa-copy"></i><span>Copier le message</span>';
+            }, 2000);
+        });
+
+        shareModalClose.addEventListener('click', () => {
+            successShareModal.classList.add('hidden');
+        });
+
+        // ==============================================================
+        // CHARGEMENT & GESTION DES ÉTABLISSEMENTS
+        // ==============================================================
+        async function loadSchools() {
+            schoolsContainer.innerHTML = `
+                <div class="text-center py-12 text-slate-400 text-sm">
+                    <i class="fa-solid fa-spinner fa-spin text-xl mb-2 text-purple-600"></i>
+                    <p>Chargement des établissements...</p>
+                </div>
+            `;
+
+            try {
+                const { data, error } = await supabase.rpc('admin_get_schools');
+                if (error) throw error;
+
+                allSchools = data || [];
+                populateSchoolFilterDropdowns();
+                updateSchoolsKPIs();
+                renderSchools();
+            } catch (err) {
+                console.error(err);
+                schoolsContainer.innerHTML = `<div class="p-4 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Erreur : ${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        function populateSchoolFilterDropdowns() {
+            const wilayas = Array.from(new Set(allSchools.map(s => s.wilaya_name).filter(Boolean))).sort();
+            filterSWilaya.innerHTML = '<option value="">Toutes les wilayas</option>' + wilayas.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
+        }
+
+        function updateSchoolsKPIs() {
+            const total = allSchools.length;
+            const blocked = allSchools.filter(s => s.is_blocked).length;
+            const active = total - blocked;
+            const totalTeachers = allSchools.reduce((acc, s) => acc + (parseInt(s.teachers_count) || 0), 0);
+
+            kpiSTotal.textContent = total;
+            kpiSActive.textContent = active;
+            kpiSBlocked.textContent = blocked;
+            kpiSTeachers.textContent = totalTeachers;
+            badgeNavSchoolsTotal.textContent = total;
+        }
+
+        function renderSchools() {
+            const query = searchSchoolsInput.value.trim().toLowerCase();
+            const selectedWilaya = filterSWilaya.value;
+            const selectedStatus = filterSStatus.value;
+
+            const filtered = allSchools.filter(s => {
+                if (selectedWilaya && s.wilaya_name !== selectedWilaya) return false;
+                if (selectedStatus === 'active' && s.is_blocked) return false;
+                if (selectedStatus === 'blocked' && !s.is_blocked) return false;
+
+                if (query) {
+                    const haystack = `${s.name} ${s.commune_name} ${s.wilaya_name} ${s.active_code} ${s.block_reason || ''}`.toLowerCase();
+                    if (!haystack.includes(query)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                schoolsContainer.innerHTML = `
+                    <div class="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-400">
+                        <i class="fa-solid fa-school-circle-xmark text-3xl mb-2 text-slate-300"></i>
+                        <p class="text-sm font-semibold">Aucun établissement trouvé</p>
+                        <p class="text-xs text-slate-400 mt-1">Modifiez vos filtres de recherche.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            schoolsContainer.innerHTML = filtered.map(s => {
+                const isBlocked = s.is_blocked;
+                const hasCode = s.active_code && s.active_code !== 'AUCUN';
+                const maxUsesText = s.code_max_uses ? `${s.code_current_uses || 0} / ${s.code_max_uses}` : `${s.code_current_uses || 0} / ∞`;
+                const isQuotaFull = s.code_max_uses && (s.code_current_uses || 0) >= s.code_max_uses;
+                const isExpired = s.code_expires_at && new Date(s.code_expires_at) < new Date();
+                const expDateText = s.code_expires_at
+                    ? new Date(s.code_expires_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
+                    : 'Illimitée';
+
+                return `
+                    <div class="bg-white rounded-xl border ${isBlocked ? 'border-red-200 bg-red-50/20' : 'border-slate-200'} shadow-xs p-5 transition-all">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl ${isBlocked ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'} font-bold flex items-center justify-center text-base shrink-0">
+                                    <i class="fa-solid fa-school"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-bold text-slate-900 text-sm">${escapeHtml(s.name)}</span>
+                                        ${isBlocked ? '<span class="badge-blocked text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-ban mr-1"></i>Bloqué</span>' : '<span class="badge-active text-[11px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-circle-check mr-1"></i>Actif</span>'}
+                                    </div>
+                                    <div class="text-xs text-slate-500 mt-0.5">
+                                        <i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${escapeHtml(s.commune_name || '')} (${escapeHtml(s.wilaya_name || '')})
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Actions Code & Bloquer / Débloquer -->
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <button onclick="window.openManageCodeModal(${escapeJsArg(s.school_id)})" class="px-3 py-1.5 rounded-lg border border-purple-300 text-purple-700 hover:bg-purple-50 text-xs font-bold transition-colors">
+                                    <i class="fa-solid fa-key mr-1.5"></i>Gérer le code
+                                </button>
+                                ${isBlocked ? `
+                                    <button onclick="window.toggleSchoolBlock(${escapeJsArg(s.school_id)}, false, ${escapeJsArg(s.name)})" class="px-3.5 py-1.5 rounded-lg border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-bold transition-colors shadow-xs">
+                                        <i class="fa-solid fa-unlock mr-1.5"></i>Débloquer
+                                    </button>
+                                ` : `
+                                    <button onclick="window.toggleSchoolBlock(${escapeJsArg(s.school_id)}, true, ${escapeJsArg(s.name)})" class="px-3.5 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 text-xs font-bold transition-colors">
+                                        <i class="fa-solid fa-ban mr-1.5"></i>Bloquer
+                                    </button>
+                                `}
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Code d'accès actif</span>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <div class="font-mono font-bold ${hasCode ? 'text-purple-900 bg-purple-50 border-purple-200' : 'text-slate-500 bg-slate-100 border-slate-200'} border px-2.5 py-1 rounded-md inline-flex items-center gap-2">
+                                        <span>${escapeHtml(s.active_code)}</span>
+                                        ${hasCode ? `
+                                            <button onclick="navigator.clipboard.writeText(${escapeJsArg(s.active_code)}); alert('Code copié !');" class="text-purple-600 hover:text-purple-800 text-[11px]" title="Copier le code">
+                                                <i class="fa-regular fa-copy"></i>
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                    ${hasCode ? `
+                                        <span class="text-[11px] font-bold px-2 py-0.5 rounded ${isQuotaFull ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}" title="Utilisations du code">
+                                            <i class="fa-solid fa-user-plus mr-1"></i>${escapeHtml(maxUsesText)}
+                                        </span>
+                                    ` : ''}
+                                </div>
+                                ${hasCode ? `
+                                    <div class="text-[11px] mt-1 ${isExpired ? 'text-red-600 font-bold' : 'text-slate-500'}">
+                                        <i class="fa-regular fa-calendar mr-1"></i>${escapeHtml(isExpired ? 'Expiré le ' + expDateText : 'Validité : ' + expDateText)}
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Enseignants inscrits</span>
+                                <div class="text-slate-700 font-bold flex items-center gap-1.5">
+                                    <i class="fa-solid fa-users text-purple-600"></i>
+                                    <span>${escapeHtml(s.teachers_count)} enseignant(s)</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Date d'enregistrement</span>
+                                <div class="text-slate-600 font-medium">
+                                    ${s.created_at ? escapeHtml(formatDate(s.created_at)) : 'Date inconnue'}
+                                </div>
+                            </div>
+                        </div>
+
+                        ${isBlocked && s.block_reason ? `
+                            <div class="mt-3 pt-3 border-t border-red-100 flex items-center gap-2 text-xs text-red-700 bg-red-50/80 p-2.5 rounded-lg">
+                                <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+                                <span><strong>Motif de suspension :</strong> ${escapeHtml(s.block_reason)}</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Écouteurs filtres établissements
+        [filterSWilaya, filterSStatus].forEach(select => {
+            select.addEventListener('change', renderSchools);
+        });
+        searchSchoolsInput.addEventListener('input', renderSchools);
+
+        // Actions Bloquer / Débloquer Établissement
+        window.toggleSchoolBlock = (schoolId, shouldBlock, schoolName) => {
+            if (shouldBlock) {
+                pendingBlockSchoolId = schoolId;
+                pendingBlockSchoolName = schoolName;
+                modalBlockSchoolName.textContent = schoolName;
+                schoolBlockReason.value = "Renouvellement d'abonnement requis";
+                blockSchoolModal.classList.remove('hidden');
+            } else {
+                if (!confirm(`Confirmez-vous le déblocage de l'établissement "${schoolName}" ?\nTous les enseignants pourront de nouveau se connecter.`)) return;
+                applySchoolBlock(schoolId, false, null);
+            }
+        };
+
+        modalCancelBlockSchoolBtn.addEventListener('click', () => {
+            blockSchoolModal.classList.add('hidden');
+            pendingBlockSchoolId = null;
+            pendingBlockSchoolName = null;
+        });
+
+        modalConfirmBlockSchoolBtn.addEventListener('click', async () => {
+            if (!pendingBlockSchoolId) return;
+            const reason = schoolBlockReason.value.trim() || "Abonnement ou motif administratif";
+            modalConfirmBlockSchoolBtn.disabled = true;
+            modalConfirmBlockSchoolBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Traitement...';
+
+            await applySchoolBlock(pendingBlockSchoolId, true, reason);
+            blockSchoolModal.classList.add('hidden');
+            modalConfirmBlockSchoolBtn.disabled = false;
+            modalConfirmBlockSchoolBtn.innerHTML = '<span>Confirmer le blocage</span>';
+        });
+
+        async function applySchoolBlock(schoolId, shouldBlock, reason) {
+            try {
+                const { error } = await supabase.rpc('admin_toggle_school_block', {
+                    p_school_id: schoolId,
+                    p_blocked: shouldBlock,
+                    p_reason: reason
+                });
+                if (error) throw error;
+                await loadSchools();
+                if (allTeachers.length > 0) await loadTeachers();
+            } catch (err) {
+                alert(`Erreur : ${err.message}`);
+            }
+        }
+
+        // ==============================================================
+        // CRÉATION MANUELLE D'ÉTABLISSEMENT + CODE
+        // ==============================================================
+        async function ensureWilayasLoaded() {
+            if (wilayasLoadedForModal) return;
+            try {
+                const { data, error } = await supabase
+                    .from('wilayas')
+                    .select('id, code, name_fr')
+                    .order('code');
+                if (!error && data && data.length > 0) {
+                    csWilaya.innerHTML = '<option value="">-- Choisir une wilaya --</option>' +
+                        data.map(w => `<option value="${escapeHtml(w.code || w.id)}">${escapeHtml(w.code)} - ${escapeHtml(w.name_fr)}</option>`).join('');
+                    wilayasLoadedForModal = true;
+                }
+            } catch (err) {
+                console.error('Erreur chargement wilayas:', err);
+                csWilaya.innerHTML = '<option value="">Erreur de chargement</option>';
+            }
+        }
+
+        btnOpenCreateSchool.addEventListener('click', async () => {
+            csError.classList.add('hidden');
+            createSchoolForm.reset();
+            csCommune.innerHTML = '<option value="">Choisir wilaya d\'abord...</option>';
+            csCommune.disabled = true;
+            createSchoolModal.classList.remove('hidden');
+            await ensureWilayasLoaded();
+        });
+
+        [csCloseBtn, csCancelBtn].forEach(btn => {
+            btn.addEventListener('click', () => {
+                createSchoolModal.classList.add('hidden');
+            });
+        });
+
+        csWilaya.addEventListener('change', async () => {
+            const wilayaCode = csWilaya.value;
+            if (!wilayaCode) {
+                csCommune.innerHTML = '<option value="">Choisir wilaya d\'abord...</option>';
+                csCommune.disabled = true;
+                return;
+            }
+            csCommune.innerHTML = '<option value="">Chargement...</option>';
+            csCommune.disabled = true;
+
+            try {
+                const { data: communes, error } = await supabase
+                    .from('communes')
+                    .select('id, name_fr, code_postal')
+                    .eq('wilaya_id', String(wilayaCode))
+                    .order('name_fr');
+
+                if (error) throw error;
+                if (communes && communes.length > 0) {
+                    csCommune.innerHTML = '<option value="">-- Choisir une commune --</option>' +
+                        communes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.code_postal ? c.name_fr + ' (' + c.code_postal + ')' : c.name_fr)}</option>`).join('');
+                    csCommune.disabled = false;
+                } else {
+                    csCommune.innerHTML = '<option value="">Aucune commune trouvée</option>';
+                }
+            } catch (err) {
+                csCommune.innerHTML = '<option value="">Erreur chargement communes</option>';
+            }
+        });
+
+        createSchoolForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            csError.classList.add('hidden');
+
+            const communeId = parseInt(csCommune.value, 10);
+            const name = csName.value.trim();
+            const customCode = csCode.value.trim().toUpperCase() || null;
+            const maxUses = csMaxUses.value ? parseInt(csMaxUses.value, 10) : null;
+            const expiresAt = csExpiresAt.value ? `${csExpiresAt.value}T23:59:59Z` : null;
+
+            if (!communeId || !name) {
+                csError.textContent = "Veuillez sélectionner une commune et saisir le nom de l'établissement.";
+                csError.classList.remove('hidden');
+                return;
+            }
+
+            csSubmitBtn.disabled = true;
+            csSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Création...</span>';
+
+            try {
+                const { data, error } = await supabase.rpc('admin_create_school_with_code', {
+                    p_name: name,
+                    p_commune_id: communeId,
+                    p_custom_code: customCode,
+                    p_max_uses: maxUses,
+                    p_expires_at: expiresAt
+                });
+                if (error) throw error;
+
+                createSchoolModal.classList.add('hidden');
+                const created = data && data.length > 0 ? data[0] : null;
+                const generatedCode = created ? created.code : (customCode || 'CODE');
+
+                await loadSchools();
+
+                // Afficher le modal de partage avec le code généré prêt à copier
+                const message = `Bonjour,\nVotre établissement "${name}" a été enregistré sur simpleNotes !\n\nVotre code d'accès établissement est : ${generatedCode}\n\nLes enseignants de l'établissement peuvent créer leur compte sur simpleNotes en saisissant ce code.\nBonne utilisation !`;
+                shareCodeDisplay.textContent = generatedCode;
+                shareMessageText.value = message;
+                shareWaBtn.href = `https://wa.me/?text=${encodeURIComponent(message)}`;
+                successShareModal.classList.remove('hidden');
+            } catch (err) {
+                csError.textContent = err.message || "Erreur lors de la création de l'établissement.";
+                csError.classList.remove('hidden');
+            } finally {
+                csSubmitBtn.disabled = false;
+                csSubmitBtn.innerHTML = '<i class="fa-solid fa-check"></i><span>Créer & Générer</span>';
+            }
+        });
+
+        // ==============================================================
+        // GESTION AVANCÉE DU CODE D'ACCÈS D'UN ÉTABLISSEMENT
+        // ==============================================================
+        window.openManageCodeModal = async (schoolId) => {
+            const school = allSchools.find(s => s.school_id === schoolId);
+            if (!school) return;
+
+            activeManageSchoolId = schoolId;
+            activeManageCodeId = school.active_code_id || null;
+            mcSchoolName.textContent = `${school.name} — ${school.commune_name || ''} (${school.wilaya_name || ''})`;
+
+            // Réinitialiser les champs de régénération
+            mcRegenCode.value = '';
+            mcRegenMaxUses.value = '';
+            mcRegenExpiresAt.value = '';
+
+            // Remplir le bloc code actif
+            if (activeManageCodeId && school.active_code !== 'AUCUN') {
+                mcActiveSection.classList.remove('hidden');
+                mcCurrentCode.textContent = school.active_code;
+                const maxTxt = school.code_max_uses ? ` / ${school.code_max_uses}` : ' / ∞';
+                mcCurrentUses.textContent = `${school.code_current_uses || 0}${maxTxt}`;
+                mcEditMaxUses.value = school.code_max_uses || '';
+                mcEditExpiresAt.value = school.code_expires_at ? school.code_expires_at.substring(0, 10) : '';
+                mcEditActive.checked = true;
+            } else {
+                mcActiveSection.classList.add('hidden');
+            }
+
+            manageCodeModal.classList.remove('hidden');
+            await loadSchoolCodeHistory(schoolId);
+        };
+
+        async function loadSchoolCodeHistory(schoolId) {
+            mcHistoryList.innerHTML = '<div class="p-4 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Chargement...</div>';
+            try {
+                const { data, error } = await supabase.rpc('admin_get_school_codes', {
+                    p_school_id: schoolId
+                });
+                if (error) throw error;
+
+                if (!data || data.length === 0) {
+                    mcHistoryList.innerHTML = '<div class="p-4 text-center text-slate-400 italic">Aucun code enregistré pour cet établissement.</div>';
+                    return;
+                }
+
+                mcHistoryList.innerHTML = data.map(c => {
+                    const usesTxt = c.max_uses ? `${c.current_uses} / ${c.max_uses}` : `${c.current_uses} / ∞`;
+                    const expTxt = c.expires_at ? new Date(c.expires_at).toLocaleDateString('fr-FR') : 'Illimitée';
+                    const isExpired = c.expires_at && new Date(c.expires_at) < new Date();
+                    return `
+                        <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${c.is_active ? 'bg-purple-50/40' : 'bg-white opacity-70'}">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-bold text-slate-900">${escapeHtml(c.code)}</span>
+                                ${c.is_active
+                                    ? '<span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">Actif</span>'
+                                    : '<span class="bg-slate-200 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full">Révoqué</span>'
+                                }
+                                ${isExpired ? '<span class="bg-red-100 text-red-700 text-[10px] font-bold px-2 py-0.5 rounded-full">Expiré</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-3 text-[11px] text-slate-500">
+                                <span><i class="fa-solid fa-user-plus mr-1"></i>${escapeHtml(usesTxt)}</span>
+                                <span><i class="fa-regular fa-calendar mr-1"></i>${escapeHtml(expTxt)}</span>
+                                <span>Créé le ${escapeHtml(formatDate(c.created_at))}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                mcHistoryList.innerHTML = `<div class="p-3 text-red-600">Erreur : ${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        mcCloseBtn.addEventListener('click', () => {
+            manageCodeModal.classList.add('hidden');
+            activeManageSchoolId = null;
+            activeManageCodeId = null;
+        });
+
+        mcCopyCurrentBtn.addEventListener('click', () => {
+            const code = mcCurrentCode.textContent;
+            if (!code) return;
+            navigator.clipboard.writeText(code);
+            mcCopyCurrentBtn.innerHTML = '<i class="fa-solid fa-check text-emerald-600 mr-1"></i>Copié !';
+            setTimeout(() => {
+                mcCopyCurrentBtn.innerHTML = '<i class="fa-regular fa-copy mr-1"></i>Copier';
+            }, 1800);
+        });
+
+        mcSaveParamsBtn.addEventListener('click', async () => {
+            if (!activeManageCodeId) return;
+            const maxUses = mcEditMaxUses.value ? parseInt(mcEditMaxUses.value, 10) : null;
+            const expiresAt = mcEditExpiresAt.value ? `${mcEditExpiresAt.value}T23:59:59Z` : null;
+            const isActive = mcEditActive.checked;
+
+            if (!isActive && !confirm("Désactiver ce code empêchera toute nouvelle inscription avec celui-ci. Continuer ?")) {
+                return;
+            }
+
+            mcSaveParamsBtn.disabled = true;
+            mcSaveParamsBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>...';
+
+            try {
+                const { error } = await supabase.rpc('admin_update_access_code', {
+                    p_code_id: activeManageCodeId,
+                    p_max_uses: maxUses,
+                    p_expires_at: expiresAt,
+                    p_is_active: isActive
+                });
+                if (error) throw error;
+
+                await loadSchools();
+                await window.openManageCodeModal(activeManageSchoolId);
+                alert("Paramètres du code mis à jour.");
+            } catch (err) {
+                alert(`Erreur : ${err.message}`);
+            } finally {
+                mcSaveParamsBtn.disabled = false;
+                mcSaveParamsBtn.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i>Enregistrer';
+            }
+        });
+
+        mcRegenBtn.addEventListener('click', async () => {
+            if (!activeManageSchoolId) return;
+            if (!confirm("Confirmez-vous la révocation de l'ancien code et la génération d'un nouveau code ?\nL'ancien code ne fonctionnera plus pour les nouveaux inscrits.")) {
+                return;
+            }
+
+            const customCode = mcRegenCode.value.trim().toUpperCase() || null;
+            const maxUses = mcRegenMaxUses.value ? parseInt(mcRegenMaxUses.value, 10) : null;
+            const expiresAt = mcRegenExpiresAt.value ? `${mcRegenExpiresAt.value}T23:59:59Z` : null;
+
+            mcRegenBtn.disabled = true;
+            mcRegenBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Génération...';
+
+            try {
+                const { data: newCode, error } = await supabase.rpc('admin_regenerate_school_code', {
+                    p_school_id: activeManageSchoolId,
+                    p_custom_code: customCode,
+                    p_max_uses: maxUses,
+                    p_expires_at: expiresAt
+                });
+                if (error) throw error;
+
+                await loadSchools();
+                await window.openManageCodeModal(activeManageSchoolId);
+                alert(`Nouveau code actif généré : ${newCode}`);
+            } catch (err) {
+                alert(`Erreur : ${err.message}`);
+            } finally {
+                mcRegenBtn.disabled = false;
+                mcRegenBtn.innerHTML = '<i class="fa-solid fa-rotate mr-1"></i><span>Révoquer l\'ancien et générer le nouveau code</span>';
+            }
+        });
+
+        // Chargement initial
+        loadRequests();
+        loadTeachers();
+        loadSchools();
+    </script>
+</body>
+</html>

@@ -39,7 +39,8 @@ export class TabsController {
       dataLoaded: false,
       onLoad: config.onLoad,
       onShow: config.onShow,
-      onHide: config.onHide
+      onHide: config.onHide,
+      hideNav: !!config.hideNav
     });
     
     this.renderButtons();
@@ -87,6 +88,11 @@ export class TabsController {
       item.classList.toggle('active', item.dataset.tab === tabId);
     });
 
+    // Update mobile bottom nav items
+    document.querySelectorAll('.mobile-nav-item').forEach(item => {
+      item.classList.toggle('active', item.dataset.tab === tabId);
+    });
+
     // Update content (supports both .tab-content and .view-section)
     const contents = this.contentContainer?.querySelectorAll('.tab-content, .view-section') || [];
     contents.forEach(content => {
@@ -101,6 +107,7 @@ export class TabsController {
     if (!this.buttonsContainer) return;
     
     this.buttonsContainer.innerHTML = Array.from(this.tabs.values())
+      .filter(tab => !tab.hideNav)
       .map(tab => this.createButtonHTML(tab))
       .join('');
 
@@ -198,10 +205,11 @@ export class TabsController {
 
     // Keyboard navigation
     this.container?.addEventListener('keydown', (e) => {
+      const btn = e.target.closest('.tab-btn');
+      if (!btn) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        const btn = e.target.closest('.tab-btn');
-        if (btn) this.showTab(btn.dataset.tab);
+        this.showTab(btn.dataset.tab);
       }
     });
 

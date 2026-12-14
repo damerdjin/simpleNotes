@@ -8,10 +8,13 @@ export const config = {
      * - favicon.ico (favicon file)
      * - login.html (login page)
      * - register.html (register page)
+     * - student-dashboard.html (student page)
+     * - manifest.json (PWA)
+     * - sw.js (Service Worker)
      * - src (static assets)
      * - dist (built assets)
      */
-    '/((?!api|_next/static|_next/image|favicon.ico|login.html|register.html|src|dist).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|manifest.json|sw.js|login.html|register.html|student-dashboard.html|src|dist).*)',
   ],
 };
 
@@ -23,6 +26,9 @@ export default function middleware(req) {
   if (pathname.startsWith('/api/') ||
       pathname === '/login.html' ||
       pathname === '/register.html' ||
+      pathname === '/student-dashboard.html' ||
+      pathname === '/manifest.json' ||
+      pathname === '/sw.js' ||
       pathname.startsWith('/src/') ||
       pathname.startsWith('/dist/') ||
       pathname === '/favicon.ico') {
@@ -31,17 +37,7 @@ export default function middleware(req) {
   
   // Parse auth token cookie
   let authToken = null;
-  
-  // Log raw cookie header for debugging
   const rawCookieHeader = req.headers.get('cookie');
-  console.log(`Middleware: Path=${pathname}`);
-  
-  if (rawCookieHeader) {
-      // Log full cookie header to see everything
-      console.log('Middleware: Full Cookie Header:', rawCookieHeader);
-  } else {
-      console.log('Middleware: No cookie header received');
-  }
 
   // Try using req.cookies.get (Edge Middleware API)
   if (req.cookies && typeof req.cookies.get === 'function') {
@@ -49,10 +45,10 @@ export default function middleware(req) {
     if (cookieObj && typeof cookieObj === 'object') {
       authToken = cookieObj.value;
     } else if (typeof cookieObj === 'string') {
-        authToken = cookieObj;
+      authToken = cookieObj;
     }
-  } 
-  
+  }
+
   if (!authToken && rawCookieHeader) {
     // Fallback to manual parsing
     const cookies = rawCookieHeader.split(';').reduce((acc, curr) => {
@@ -62,16 +58,12 @@ export default function middleware(req) {
       acc[key] = val;
       return acc;
     }, {});
-    
-    console.log('Middleware: Parsed cookies keys:', Object.keys(cookies));
+
     authToken = cookies['auth_token'];
   }
-  
-  console.log('Middleware: pathname', pathname, 'authToken present?', !!authToken);
-  
+
   // If no auth token and trying to access protected page, redirect to login
-  if (!authToken && (pathname === '/' || pathname === '/index.html')) {
-    console.log('Redirecting to login');
+  if (!authToken && (pathname === '/' || pathname === '/index.html' || pathname === '/admin.html')) {
     url.pathname = '/login.html';
     return Response.redirect(url);
   }
