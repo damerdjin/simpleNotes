@@ -992,16 +992,22 @@ function updateTeacherPushBtnUi(active) {
     }
 }
 
-async function syncTeacherPushSubscription(swReg) {
+async function syncTeacherPushSubscription(swReg, throwOnError = false) {
     const { data: { session } } = await supabase.auth.getSession();
     const token = session?.access_token;
-    if (!token) return false;
+    if (!token) {
+        if (throwOnError) throw new Error('Session expirée. Reconnectez-vous.');
+        return false;
+    }
 
     const keyRes = await fetch('/api/auth/me?action=push-subscribe', {
         headers: { 'Authorization': `Bearer ${token}` }
     });
     const keyData = await keyRes.json().catch(() => ({}));
-    if (!keyRes.ok || !keyData?.publicKey) return false;
+    if (!keyRes.ok || !keyData?.publicKey) {
+        if (throwOnError) throw new Error(keyData?.error || 'Clé VAPID publique manquante sur le serveur.');
+        return false;
+    }
 
     let sub = await swReg.pushManager.getSubscription();
     if (!sub) {
@@ -1019,7 +1025,12 @@ async function syncTeacherPushSubscription(swReg) {
         },
         body: JSON.stringify({ subscription: sub.toJSON() })
     });
-    return saveRes.ok;
+    if (!saveRes.ok) {
+        const errData = await saveRes.json().catch(() => ({}));
+        if (throwOnError) throw new Error(errData?.error || `Erreur serveur (${saveRes.status})`);
+        return false;
+    }
+    return true;
 }
 
 window._initTeacherPushBtn = async function() {
@@ -1076,12 +1087,22 @@ window._toggleTeacherPush = async function() {
         const perm = await Notification.requestPermission();
         if (perm === 'granted') {
             localStorage.removeItem('teacher_push_unsubscribed');
-            const ok = await syncTeacherPushSubscription(swReg);
+            const ok = await syncTeacherPushSubscription(swReg, true);
             updateTeacherPushBtnUi(ok);
-            if (ok && window.showToast) window.showToast('Alertes réclamations activées !', 'success');
+            if (ok) {
+                swReg.showNotification('SimpleNotes', {
+                    body: 'Alertes réclamations activées sur cet appareil !',
+                    icon: '/icon.svg'
+                }).catch(() => {});
+                if (window.showToast) window.showToast('Alertes réclamations activées !', 'success');
+            }
+        } else {
+            alert('Permission de notification refusée ou ignorée.');
         }
     } catch (err) {
-        if (window.showToast) window.showToast('Erreur activation alertes : ' + (err.message || err), 'error');
+        const msg = 'Erreur activation alertes : ' + (err.message || err);
+        if (window.showToast) window.showToast(msg, 'error');
+        else alert(msg);
     }
 };
 
